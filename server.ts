@@ -178,10 +178,15 @@ async function startServer() {
             next();
             return;
           }
-          const patchedCode = transformed.code.replace(
-            'transport.connect(createHMRHandler(handleMessage));',
-            '/* HMR WebSocket connection disabled */'
-          );
+          const patchedCode = transformed.code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket connection disabled */'
+            )
+            .replace(
+              'throw new Error("send was called before connect");',
+              'return;'
+            );
           res
             .status(200)
             .set({
@@ -192,6 +197,27 @@ async function startServer() {
         } catch {
           next();
         }
+      });
+
+      // Lightweight dev-mode Service Worker for PWA installability without HMR WebSocket dependency
+      app.get('/sw.js', (_req, res) => {
+        res
+          .status(200)
+          .set({
+            'Content-Type': 'application/javascript; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+          })
+          .send(`
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', () => {
+  // Pass through cleanly in dev preview while satisfying PWA install criteria
+});
+`.trim());
       });
     }
 

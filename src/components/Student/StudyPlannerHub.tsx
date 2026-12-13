@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { WorkspaceSkeleton } from '../Common/AnimatedModal';
 import {
   StudyChecklistTask,
   StudyExamTarget,
@@ -493,11 +494,7 @@ export const StudyPlannerHub: React.FC = () => {
   );
 
   if (loading) {
-    return (
-      <div className="glass-card rounded-2xl p-10 text-center text-sm font-medium text-slate-600">
-        Loading study planner and focus timer...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading study planner and focus timer..." />;
   }
 
   return (

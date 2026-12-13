@@ -272,11 +272,15 @@ export const AttendanceTracker: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
-                    Loading attendance roster...
-                  </td>
-                </tr>
+                Array.from({ length: 5 }).map((_, rowIdx) => (
+                  <tr key={rowIdx} aria-busy="true">
+                    {Array.from({ length: 5 }).map((__, colIdx) => (
+                      <td key={colIdx} className="py-3.5 px-4">
+                        <div className="h-3.5 rounded-md skeleton-shimmer" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
               ) : filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-400">

@@ -32,6 +32,7 @@ import {
 import { BulkCsvImportModal } from './BulkCsvImportModal';
 import { AdmitCardConfigModal } from './AdmitCardConfigModal';
 import { generateStudentIdCardsPDF } from '../../utils/cardPdfExport';
+import { AnimatedOverlay, useAnimatedPresenceValue } from '../Common/AnimatedModal';
 
 interface StudentManagementProps {
   initialDetailStudentId?: string;
@@ -63,6 +64,16 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
   const [showRosterPassword, setShowRosterPassword] = useState(true);
   const [copiedUpdatedPass, setCopiedUpdatedPass] = useState(false);
   const [showDetailPassword, setShowDetailPassword] = useState(false);
+
+  const credModalData = createdCredentials
+    ? { mode: 'created' as const, creds: createdCredentials }
+    : resetCredentials
+    ? { mode: 'reset' as const, creds: resetCredentials }
+    : null;
+  const credPresence = useAnimatedPresenceValue(credModalData, 200);
+  const detailPresence = useAnimatedPresenceValue(selectedStudentDetail, 200);
+  const passwordPreviewPresence = useAnimatedPresenceValue(passwordPreviewStudent, 200);
+  const deletePresence = useAnimatedPresenceValue(studentToDelete, 200);
 
   // Add student form state
   const [formData, setFormData] = useState({
@@ -368,11 +379,43 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    Loading student roster...
-                  </td>
-                </tr>
+                [0, 1, 2, 3, 4].map((rowIdx) => (
+                  <tr key={`student-skeleton-${rowIdx}`} aria-busy="true">
+                    <td className="py-3.5 px-4">
+                      <div className="h-4 w-8 rounded-md skeleton-shimmer" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full skeleton-shimmer shrink-0" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-28 rounded-md skeleton-shimmer" />
+                          <div className="h-2.5 w-36 rounded-md skeleton-shimmer" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="h-5 w-20 rounded-md skeleton-shimmer" />
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1.5">
+                      <div className="h-3.5 w-24 rounded-md skeleton-shimmer" />
+                      <div className="h-2.5 w-20 rounded-md skeleton-shimmer" />
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1.5">
+                      <div className="h-3.5 w-24 rounded-md skeleton-shimmer" />
+                      <div className="h-2.5 w-20 rounded-md skeleton-shimmer" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="h-5 w-14 rounded-md skeleton-shimmer" />
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <div className="w-7 h-7 rounded-lg skeleton-shimmer" />
+                        <div className="w-7 h-7 rounded-lg skeleton-shimmer" />
+                        <div className="w-7 h-7 rounded-lg skeleton-shimmer" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
               ) : filteredStudents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
@@ -512,15 +555,17 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
       </div>
 
       {/* 1. ADD STUDENT MODAL */}
-      {isAddModalOpen && (
+      <AnimatedOverlay
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-2xl my-8"
+        ariaLabel="Add Student to Roster"
+      >
         <div
-          id="add-student-modal-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto"
+          id="add-student-modal"
+          className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
         >
-          <div
-            id="add-student-modal"
-            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95"
-          >
             <div className="p-5 bg-indigo-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold">Add Student to Roster</h3>
@@ -706,26 +751,33 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                 </button>
               </div>
             </form>
-          </div>
         </div>
-      )}
+      </AnimatedOverlay>
 
       {/* 2. CREATED / RESET CREDENTIALS CARD MODAL */}
-      {(createdCredentials || resetCredentials) && (
-        <div
-          id="credentials-card-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4"
-        >
+      <AnimatedOverlay
+        open={Boolean(credModalData)}
+        onClose={() => {
+          setCreatedCredentials(null);
+          setResetCredentials(null);
+        }}
+        backdropClassName="bg-slate-900/70 backdrop-blur-xs"
+        panelClassName="w-full max-w-md"
+        ariaLabel="Student Portal Credentials"
+      >
+        {credPresence.value && (
           <div
             id="credentials-card-modal"
-            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95"
+            className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
           >
             <div className="p-6 bg-gradient-to-r from-emerald-600 to-teal-700 text-white text-center">
               <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-2">
                 <KeyRound className="w-6 h-6 text-white" />
               </div>
               <h3 className="text-lg font-bold">
-                {createdCredentials ? 'Student Account Created!' : 'Temporary Password Reset!'}
+                {credPresence.value.mode === 'created'
+                  ? 'Student Account Created!'
+                  : 'Temporary Password Reset!'}
               </h3>
               <p className="text-emerald-100 text-xs mt-1">
                 Provide these credentials to the student or parent.
@@ -739,7 +791,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                     Student Name
                   </span>
                   <span className="text-sm font-bold text-slate-900">
-                    {createdCredentials?.student_name || resetCredentials?.student_name}
+                    {credPresence.value.creds?.student_name}
                   </span>
                 </div>
 
@@ -748,7 +800,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                     Assigned Student ID
                   </span>
                   <span className="font-mono text-sm font-bold text-indigo-700">
-                    {createdCredentials?.student_id || resetCredentials?.student_id}
+                    {credPresence.value.creds?.student_id}
                   </span>
                 </div>
 
@@ -757,7 +809,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                     Temporary Password
                   </span>
                   <span className="font-mono text-sm font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded inline-block">
-                    {createdCredentials?.temporary_password || resetCredentials?.temporary_password}
+                    {credPresence.value.creds?.temporary_password}
                   </span>
                 </div>
               </div>
@@ -770,7 +822,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                 <button
                   id="copy-student-credentials-btn"
                   type="button"
-                  onClick={() => handleCopyCredentials(createdCredentials || resetCredentials)}
+                  onClick={() => handleCopyCredentials(credPresence.value!.creds)}
                   className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -790,25 +842,28 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
 
       {/* 3. STUDENT DETAIL & ACADEMIC TRANSCRIPT DRAWER */}
-      {selectedStudentDetail && (() => {
-        const detailStudent = selectedStudentDetail.student || {};
-        const detailSubmissions = selectedStudentDetail.submissions || [];
-        const detailMarks = selectedStudentDetail.academicMarks || selectedStudentDetail.marks || [];
-        const detailAttendancePct = selectedStudentDetail.attendancePercentage ?? selectedStudentDetail.attendance_stats?.percentage ?? 0;
-        const detailOverallAcademicPct = selectedStudentDetail.overallAcademicPercentage ?? 0;
+      <AnimatedOverlay
+        open={Boolean(selectedStudentDetail)}
+        onClose={() => setSelectedStudentDetail(null)}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-3xl"
+        ariaLabel="Student Profile & Academic Transcript"
+      >
+        {detailPresence.value && (() => {
+          const detailStudent = detailPresence.value.student || {};
+          const detailSubmissions = detailPresence.value.submissions || [];
+          const detailMarks = detailPresence.value.academicMarks || detailPresence.value.marks || [];
+          const detailAttendancePct = detailPresence.value.attendancePercentage ?? detailPresence.value.attendance_stats?.percentage ?? 0;
+          const detailOverallAcademicPct = detailPresence.value.overallAcademicPercentage ?? 0;
 
-        return (
-          <div
-            id="student-detail-drawer-backdrop"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-          >
+          return (
             <div
               id="student-detail-drawer"
-              className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95"
+              className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden"
             >
               {/* Header */}
               <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
@@ -1113,143 +1168,155 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
+      </AnimatedOverlay>
+
       {/* 3B. STUDENT UPDATED PASSWORD QUICK VIEW MODAL */}
-      {passwordPreviewStudent && (
-        <div
-          id="student-updated-password-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-        >
-          <div
-            id="student-updated-password-modal"
-            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95"
-          >
-            <div className="p-5 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-                  <FileKey2 className="w-4 h-4 text-emerald-300" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold">Student Updated Password</h3>
-                  <p className="text-[11px] text-indigo-200">
-                    {passwordPreviewStudent.name} • {passwordPreviewStudent.student_id}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPasswordPreviewStudent(null)}
-                className="p-1 rounded-lg text-slate-300 hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Student:</span>
-                  <span className="font-bold text-slate-900">{passwordPreviewStudent.name}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Class &amp; Roll:</span>
-                  <span className="font-semibold text-slate-800">
-                    {passwordPreviewStudent.class_name} - Sec {passwordPreviewStudent.section} (Roll #{passwordPreviewStudent.roll_number})
-                  </span>
-                </div>
-              </div>
-
-              {passwordPreviewStudent.student_updated_password ? (
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                      Updated Password
-                    </span>
-                    {passwordPreviewStudent.password_updated_at && (
-                      <span className="text-[10px] text-emerald-700 font-medium">
-                        {new Date(passwordPreviewStudent.password_updated_at).toLocaleString([], {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                    )}
+      <AnimatedOverlay
+        open={Boolean(passwordPreviewStudent)}
+        onClose={() => setPasswordPreviewStudent(null)}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-md"
+        ariaLabel="Student Updated Password"
+      >
+        {passwordPreviewPresence.value && (() => {
+          const previewStudent = passwordPreviewPresence.value;
+          return (
+            <div
+              id="student-updated-password-modal"
+              className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+            >
+              <div className="p-5 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                    <FileKey2 className="w-4 h-4 text-emerald-300" />
                   </div>
-
-                  <div className="flex items-center justify-between gap-2 bg-white border border-emerald-300 rounded-xl px-3.5 py-2.5">
-                    <span className="font-mono text-sm font-extrabold text-slate-900 select-all break-all">
-                      {showRosterPassword ? passwordPreviewStudent.student_updated_password : '••••••••'}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setShowRosterPassword((v) => !v)}
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                        title={showRosterPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showRosterPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyUpdatedPassword(passwordPreviewStudent.student_updated_password!)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
-                      >
-                        {copiedUpdatedPass ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedUpdatedPass ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
+                  <div>
+                    <h3 className="text-sm font-bold">Student Updated Password</h3>
+                    <p className="text-[11px] text-indigo-200">
+                      {previewStudent.name} • {previewStudent.student_id}
+                    </p>
                   </div>
                 </div>
-              ) : (
-                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
-                  <p className="text-amber-900 font-semibold">
-                    Password not updated by student yet.
-                  </p>
-                  <p className="text-[11px] text-amber-800 leading-relaxed">
-                    This student has not set a new personal password yet and is still using their temporary password. Once the student updates their password, it will appear here automatically.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = passwordPreviewStudent;
-                      setPasswordPreviewStudent(null);
-                      void handleResetPassword(target);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>Generate New Temp Password</span>
-                  </button>
-                </div>
-              )}
-
-              <div className="flex justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => setPasswordPreviewStudent(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                  className="p-1 rounded-lg text-slate-300 hover:text-white cursor-pointer"
                 >
-                  Close
+                  <X className="w-4 h-4" />
                 </button>
               </div>
+
+              <div className="p-5 space-y-4 text-xs">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Student:</span>
+                    <span className="font-bold text-slate-900">{previewStudent.name}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Class &amp; Roll:</span>
+                    <span className="font-semibold text-slate-800">
+                      {previewStudent.class_name} - Sec {previewStudent.section} (Roll #{previewStudent.roll_number})
+                    </span>
+                  </div>
+                </div>
+
+                {previewStudent.student_updated_password ? (
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                        Updated Password
+                      </span>
+                      {previewStudent.password_updated_at && (
+                        <span className="text-[10px] text-emerald-700 font-medium">
+                          {new Date(previewStudent.password_updated_at).toLocaleString([], {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 bg-white border border-emerald-300 rounded-xl px-3.5 py-2.5">
+                      <span className="font-mono text-sm font-extrabold text-slate-900 select-all break-all">
+                        {showRosterPassword ? previewStudent.student_updated_password : '••••••••'}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowRosterPassword((v) => !v)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                          title={showRosterPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showRosterPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyUpdatedPassword(previewStudent.student_updated_password!)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          {copiedUpdatedPass ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedUpdatedPass ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
+                    <p className="text-amber-900 font-semibold">
+                      Password not updated by student yet.
+                    </p>
+                    <p className="text-[11px] text-amber-800 leading-relaxed">
+                      This student has not set a new personal password yet and is still using their temporary password. Once the student updates their password, it will appear here automatically.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPasswordPreviewStudent(null);
+                        void handleResetPassword(previewStudent);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Generate New Temp Password</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPasswordPreviewStudent(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
+      </AnimatedOverlay>
 
       {/* 4. PERMANENT DELETE STUDENT CONFIRMATION MODAL */}
-      {studentToDelete && (
-        <div
-          id="delete-student-modal-backdrop"
-          className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-        >
+      <AnimatedOverlay
+        open={Boolean(studentToDelete)}
+        onClose={() => {
+          if (!isDeleting) setStudentToDelete(null);
+        }}
+        zIndexClass="z-60"
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-md"
+        ariaLabel="Remove Student Account Confirmation"
+      >
+        {deletePresence.value && (
           <div
             id="delete-student-modal"
-            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-red-100 overflow-hidden animate-in fade-in zoom-in-95"
+            className="w-full bg-white rounded-2xl shadow-2xl border border-red-100 overflow-hidden"
           >
             <div className="p-5 bg-red-600 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1268,10 +1335,10 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
             <div className="p-5 space-y-4">
               <div className="p-3.5 bg-red-50 border border-red-100 rounded-xl space-y-1">
                 <p className="text-xs font-bold text-red-900">
-                  {studentToDelete.name} (Roll #{studentToDelete.roll_number})
+                  {deletePresence.value.name} (Roll #{deletePresence.value.roll_number})
                 </p>
                 <p className="text-[11px] text-red-700">
-                  Student ID: <span className="font-mono font-semibold">{studentToDelete.student_id}</span> • {studentToDelete.class_name} ({studentToDelete.section})
+                  Student ID: <span className="font-mono font-semibold">{deletePresence.value.student_id}</span> • {deletePresence.value.class_name} ({deletePresence.value.section})
                 </p>
               </div>
 
@@ -1301,18 +1368,20 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
 
-      {canBulkCsv && isBulkCsvOpen && (
+      {canBulkCsv && (
         <BulkCsvImportModal
+          open={isBulkCsvOpen}
           onClose={() => setIsBulkCsvOpen(false)}
           onImported={() => loadStudents()}
         />
       )}
 
-      {canIdAdmitCards && isAdmitCardModalOpen && (
+      {canIdAdmitCards && (
         <AdmitCardConfigModal
+          open={isAdmitCardModalOpen}
           students={students}
           teacher={teacher}
           onClose={() => setIsAdmitCardModalOpen(false)}

@@ -13,6 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
+import { AnimatedOverlay } from './AnimatedModal';
 
 export type LegalHelpTab = 'privacy' | 'terms' | 'help';
 
@@ -74,15 +75,16 @@ export const LegalHelpModal: React.FC<LegalHelpModalProps> = ({
     }
   }, [open, initialTab]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4"
-      role="dialog"
-      aria-modal="true"
+    <AnimatedOverlay
+      open={open}
+      onClose={onClose}
+      zIndexClass="z-[65]"
+      backdropClassName="bg-slate-950/65 backdrop-blur-md"
+      panelClassName="w-full max-w-2xl"
+      ariaLabel={t('nav.privacyTermsHelp')}
     >
-      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col glass-modal rounded-3xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-h-[88vh] flex flex-col glass-modal rounded-3xl overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-indigo-800 to-indigo-950 px-5 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -136,7 +138,7 @@ export const LegalHelpModal: React.FC<LegalHelpModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-700 leading-relaxed">
+        <div key={activeTab} className="p-5 overflow-y-auto space-y-4 text-xs text-slate-700 leading-relaxed tab-transition-enter">
           {activeTab === 'privacy' && (
             <div className="space-y-3.5">
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
@@ -273,7 +275,7 @@ export const LegalHelpModal: React.FC<LegalHelpModalProps> = ({
                         )}
                       </button>
                       {isOpen && (
-                        <div className="px-3.5 pb-3 pt-1 text-xs text-slate-600 border-t border-slate-200/70">
+                        <div className="px-3.5 pb-3 pt-1 text-xs text-slate-600 border-t border-slate-200/70 animate-in fade-in slide-in-from-top-1">
                           {language === 'hi' ? item.aHi : item.aEn}
                         </div>
                       )}
@@ -316,6 +318,6 @@ export const LegalHelpModal: React.FC<LegalHelpModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

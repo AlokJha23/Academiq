@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   /* Aesthetic Palette: Velvet Plum-Rose (replaces default indigo) */
@@ -61,7 +62,7 @@
     min-height: 100%;
     color: #16111c;
     background-color: #f6f2f5;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4 {
@@ -102,9 +103,367 @@
   }
 }
 
+@keyframes backdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropExit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalPanelExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+}
+
+@keyframes drawerTopRightEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(8px, -10px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes drawerTopRightExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(8px, -8px, 0) scale(0.95);
+  }
+}
+
+@keyframes drawerBottomEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes drawerBottomExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.97);
+  }
+}
+
+@keyframes chatPopEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, 4px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes chatPopExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(12px, 4px, 0) scale(0.94);
+  }
+}
+
+@keyframes pageViewEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tabPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes staggerItemEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes skeletonShimmerSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes loadingBarSweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  50% {
+    transform: translate3d(25%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
+  }
+}
+
+@keyframes softFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes enterUtility {
+  from {
+    opacity: var(--tw-enter-opacity, 0);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 8px), 0)
+      scale(var(--tw-enter-scale, 0.98));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Real Tailwind v4 support for animate-in / fade-in / zoom-in / slide-in utilities */
+.animate-in {
+  --tw-enter-opacity: 0;
+  --tw-enter-scale: 1;
+  --tw-enter-translate-x: 0px;
+  --tw-enter-translate-y: 0px;
+  animation: enterUtility 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.fade-in {
+  --tw-enter-opacity: 0;
+}
+
+.zoom-in-95 {
+  --tw-enter-scale: 0.95;
+}
+
+.slide-in-from-top-1 {
+  --tw-enter-translate-y: -6px;
+}
+
+.slide-in-from-top-2 {
+  --tw-enter-translate-y: -10px;
+}
+
+.slide-in-from-bottom-2 {
+  --tw-enter-translate-y: 10px;
+}
+
+.slide-in-from-bottom-4 {
+  --tw-enter-translate-y: 16px;
+}
+
+.slide-in-from-right-3 {
+  --tw-enter-translate-x: 14px;
+}
+
+/* Semantic Entrance & Exit Animation Classes */
+.anim-backdrop-enter {
+  animation: backdropEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-backdrop-exit {
+  animation: backdropExit 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+.anim-modal-enter {
+  animation: modalPanelEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-modal-exit {
+  animation: modalPanelExit 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.anim-drawer-topright-enter {
+  transform-origin: top right;
+  animation: drawerTopRightEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-drawer-topright-exit {
+  transform-origin: top right;
+  animation: drawerTopRightExit 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.anim-drawer-bottom-enter {
+  transform-origin: bottom right;
+  animation: drawerBottomEnter 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-drawer-bottom-exit {
+  transform-origin: bottom right;
+  animation: drawerBottomExit 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.anim-chat-pop-enter {
+  transform-origin: right center;
+  animation: chatPopEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-chat-pop-exit {
+  transform-origin: right center;
+  animation: chatPopExit 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+.page-transition-enter {
+  animation: pageViewEnter 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.tab-transition-enter {
+  animation: tabPanelEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stagger-item {
+  animation: staggerItemEnter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 35ms);
+}
+
+.soft-float {
+  animation: softFloat 4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.loading-bar-sweep {
+  animation: loadingBarSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+/* Premium Skeleton Shimmer Surface (Light & Dark Mode) */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(186, 174, 196, 0.24);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  animation: skeletonShimmerSweep 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.dark .skeleton-shimmer {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 240, 248, 0.14) 50%,
+    transparent 100%
+  );
+}
+
+/* Tactile button & interactive control micro-interactions */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: scale(0.975);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .glass-orb,
-  .glass-orb-delayed {
+  .glass-orb-delayed,
+  .soft-float,
+  .loading-bar-sweep,
+  .skeleton-shimmer::after {
     animation: none !important;
   }
 }
@@ -395,26 +754,62 @@
     color: #f3edf7;
   }
 
-  .dark .academiq-glass-shell main :where(.bg-white.rounded-2xl, .bg-white.rounded-xl, .bg-white.rounded-3xl, .bg-white):not(.print-solid):not(.no-glass) {
-    background-color: rgba(29, 22, 38, 0.78);
-    border-color: rgba(255, 255, 255, 0.10);
+  .dark .academiq-glass-shell :where(.bg-white.rounded-2xl, .bg-white.rounded-xl, .bg-white.rounded-3xl, .bg-white):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.bg-white.rounded-2xl, .bg-white.rounded-xl, .bg-white.rounded-3xl, .bg-white):not(.print-solid):not(.no-glass) {
+    background-color: rgba(29, 22, 38, 0.86);
+    border-color: rgba(255, 255, 255, 0.11);
     box-shadow:
       0 12px 30px -12px rgba(0, 0, 0, 0.56),
       inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
 
-  .dark .academiq-glass-shell :where(.bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/70, .bg-white\/60):not(.print-solid):not(.no-glass) {
+  .dark .academiq-glass-shell :where(
+    .bg-white\/95,
+    .bg-white\/90,
+    .bg-white\/85,
+    .bg-white\/80,
+    .bg-white\/75,
+    .bg-white\/70,
+    .bg-white\/65,
+    .bg-white\/60,
+    .bg-white\/55,
+    .bg-white\/50,
+    .bg-white\/40,
+    .bg-white\/30,
+    .bg-white\/25
+  ):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(
+    .bg-white\/95,
+    .bg-white\/90,
+    .bg-white\/85,
+    .bg-white\/80,
+    .bg-white\/75,
+    .bg-white\/70,
+    .bg-white\/65,
+    .bg-white\/60,
+    .bg-white\/55,
+    .bg-white\/50,
+    .bg-white\/40,
+    .bg-white\/30,
+    .bg-white\/25
+  ):not(.print-solid):not(.no-glass) {
     background-color: rgba(32, 24, 42, 0.88);
     border-color: rgba(255, 255, 255, 0.12);
   }
 
-  .dark .academiq-glass-shell :where(.bg-slate-50, .bg-slate-100, .bg-slate-50\/70, .bg-slate-50\/80):not(.print-solid):not(.no-glass) {
-    background-color: rgba(39, 30, 50, 0.72);
-    border-color: rgba(255, 255, 255, 0.09);
+  .dark .academiq-glass-shell :where(
+    .bg-slate-50, .bg-slate-100, .bg-slate-50\/30, .bg-slate-50\/40, .bg-slate-50\/60, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-100\/80, .bg-slate-100\/90
+  ):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(
+    .bg-slate-50, .bg-slate-100, .bg-slate-50\/30, .bg-slate-50\/40, .bg-slate-50\/60, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-100\/80, .bg-slate-100\/90
+  ):not(.print-solid):not(.no-glass) {
+    background-color: rgba(39, 30, 50, 0.78);
+    border-color: rgba(255, 255, 255, 0.10);
   }
 
-  .dark .academiq-glass-shell :where(.bg-slate-200):not(.print-solid):not(.no-glass) {
-    background-color: rgba(54, 42, 68, 0.8);
+  .dark .academiq-glass-shell :where(.bg-slate-200, .bg-slate-200\/70, .bg-slate-200\/80):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.bg-slate-200, .bg-slate-200\/70, .bg-slate-200\/80):not(.print-solid):not(.no-glass) {
+    background-color: rgba(54, 42, 68, 0.84);
   }
 
   .dark .academiq-glass-shell :where(
@@ -446,79 +841,133 @@
   }
 
   /* High-contrast text & border readability in Dark Mode */
-  .dark .academiq-glass-shell :where(.text-slate-900, .text-slate-950):not(.print-solid),
-  .dark .glass-modal :where(.text-slate-900, .text-slate-950) {
+  .dark .academiq-glass-shell :where(.text-slate-900, .text-slate-950):not(.print-solid):not(.no-glass):not(.bg-emerald-400):not(.bg-emerald-300):not(.bg-amber-300):not(.bg-amber-400),
+  .dark .glass-modal :where(.text-slate-900, .text-slate-950):not(.no-glass):not(.bg-emerald-400):not(.bg-emerald-300):not(.bg-amber-300):not(.bg-amber-400) {
     color: #f6f1fa;
   }
 
-  .dark .academiq-glass-shell :where(.text-slate-800):not(.print-solid),
-  .dark .glass-modal :where(.text-slate-800) {
+  .dark .academiq-glass-shell :where(.text-slate-800):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.text-slate-800):not(.no-glass) {
     color: #e6dde9;
   }
 
-  .dark .academiq-glass-shell :where(.text-slate-700):not(.print-solid),
-  .dark .glass-modal :where(.text-slate-700) {
+  .dark .academiq-glass-shell :where(.text-slate-700):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.text-slate-700):not(.no-glass) {
     color: #d6cadc;
   }
 
-  .dark .academiq-glass-shell :where(.text-slate-600):not(.print-solid),
-  .dark .glass-modal :where(.text-slate-600) {
-    color: #beb0c9;
+  .dark .academiq-glass-shell :where(.text-slate-600):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.text-slate-600):not(.no-glass) {
+    color: #c3b6ce;
   }
 
-  .dark .academiq-glass-shell :where(.text-slate-500):not(.print-solid),
-  .dark .glass-modal :where(.text-slate-500) {
-    color: #a99ab5;
+  .dark .academiq-glass-shell :where(.text-slate-500):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.text-slate-500):not(.no-glass) {
+    color: #b1a3bd;
   }
 
-  .dark .academiq-glass-shell :where(.border-slate-100, .border-slate-200, .border-slate-300, .border-white, .border-white\/80, .border-white\/60, .divide-slate-100, .divide-slate-200):not(.print-solid),
-  .dark .glass-modal :where(.border-slate-100, .border-slate-200, .border-slate-300, .divide-slate-100) {
-    border-color: rgba(255, 255, 255, 0.10);
+  .dark .academiq-glass-shell :where(.text-slate-400):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.text-slate-400):not(.no-glass) {
+    color: #a899b5;
   }
 
-  /* Soft colored surfaces & pills in Dark Mode */
-  .dark .academiq-glass-shell :where(.bg-indigo-50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-100),
-  .dark .glass-modal :where(.bg-indigo-50, .bg-indigo-100) {
-    background-color: rgba(142, 56, 98, 0.24);
-    border-color: rgba(217, 120, 163, 0.28);
+  .dark .academiq-glass-shell :where(.border-slate-100, .border-slate-200, .border-slate-200\/60, .border-slate-200\/70, .border-slate-200\/80, .border-slate-200\/90, .border-slate-300, .border-white, .border-white\/85, .border-white\/80, .border-white\/70, .border-white\/60, .divide-slate-100, .divide-slate-200):not(.print-solid):not(.no-glass),
+  .dark .glass-modal :where(.border-slate-100, .border-slate-200, .border-slate-200\/60, .border-slate-200\/70, .border-slate-200\/90, .border-slate-300, .border-white\/85, .border-white\/80, .border-white\/70, .divide-slate-100):not(.no-glass) {
+    border-color: rgba(255, 255, 255, 0.11);
   }
 
-  .dark .academiq-glass-shell :where(.text-indigo-900, .text-indigo-800, .text-indigo-700),
-  .dark .glass-modal :where(.text-indigo-900, .text-indigo-800, .text-indigo-700) {
+  /* Soft colored surfaces & readable semantic links in Dark Mode */
+  .dark .academiq-glass-shell :where(
+    .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/75, .bg-indigo-50\/80, .bg-indigo-50\/90, .bg-indigo-50\/95, .bg-indigo-100
+  ):not(.no-glass),
+  .dark .glass-modal :where(
+    .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/70, .bg-indigo-50\/75, .bg-indigo-50\/80, .bg-indigo-50\/90, .bg-indigo-50\/95, .bg-indigo-100
+  ):not(.no-glass) {
+    background-color: rgba(142, 56, 98, 0.28);
+    border-color: rgba(217, 120, 163, 0.30);
+  }
+
+  .dark .academiq-glass-shell :where(.text-indigo-900, .text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500):not(.no-glass),
+  .dark .glass-modal :where(.text-indigo-900, .text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500):not(.no-glass) {
     color: #f3b8d2;
   }
 
-  .dark .academiq-glass-shell :where(.bg-emerald-50, .bg-emerald-50\/70, .bg-emerald-100),
-  .dark .glass-modal :where(.bg-emerald-50, .bg-emerald-100) {
-    background-color: rgba(32, 109, 85, 0.25);
-    border-color: rgba(81, 169, 139, 0.28);
+  .dark .academiq-glass-shell :where(
+    .bg-emerald-50, .bg-emerald-50\/40, .bg-emerald-50\/50, .bg-emerald-50\/60, .bg-emerald-50\/70, .bg-emerald-50\/80, .bg-emerald-50\/90, .bg-emerald-100
+  ):not(.no-glass),
+  .dark .glass-modal :where(
+    .bg-emerald-50, .bg-emerald-50\/40, .bg-emerald-50\/50, .bg-emerald-50\/70, .bg-emerald-50\/80, .bg-emerald-50\/90, .bg-emerald-100
+  ):not(.no-glass) {
+    background-color: rgba(32, 109, 85, 0.28);
+    border-color: rgba(81, 169, 139, 0.30);
   }
 
-  .dark .academiq-glass-shell :where(.text-emerald-900, .text-emerald-800, .text-emerald-700),
-  .dark .glass-modal :where(.text-emerald-900, .text-emerald-800, .text-emerald-700) {
+  .dark .academiq-glass-shell :where(.text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600):not(.no-glass),
+  .dark .glass-modal :where(.text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600):not(.no-glass) {
     color: #9ae0c7;
   }
 
-  .dark .academiq-glass-shell :where(.bg-amber-50, .bg-amber-50\/70, .bg-amber-100),
-  .dark .glass-modal :where(.bg-amber-50, .bg-amber-100) {
-    background-color: rgba(180, 118, 22, 0.22);
-    border-color: rgba(245, 185, 86, 0.28);
+  .dark .academiq-glass-shell :where(
+    .bg-amber-50, .bg-amber-50\/30, .bg-amber-50\/50, .bg-amber-50\/70, .bg-amber-100
+  ):not(.no-glass),
+  .dark .glass-modal :where(
+    .bg-amber-50, .bg-amber-50\/30, .bg-amber-50\/50, .bg-amber-50\/70, .bg-amber-100
+  ):not(.no-glass) {
+    background-color: rgba(180, 118, 22, 0.24);
+    border-color: rgba(245, 185, 86, 0.30);
   }
 
-  .dark .academiq-glass-shell :where(.text-amber-900, .text-amber-800, .text-amber-700),
-  .dark .glass-modal :where(.text-amber-900, .text-amber-800, .text-amber-700) {
+  .dark .academiq-glass-shell :where(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600):not(.no-glass),
+  .dark .glass-modal :where(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600):not(.no-glass) {
     color: #fcd58c;
   }
 
-  .dark .academiq-glass-shell :where(.bg-rose-50, .bg-red-50, .bg-rose-100, .bg-red-100),
-  .dark .glass-modal :where(.bg-rose-50, .bg-red-50, .bg-rose-100, .bg-red-100) {
-    background-color: rgba(190, 48, 86, 0.24);
-    border-color: rgba(244, 114, 148, 0.30);
+  .dark .academiq-glass-shell :where(
+    .bg-rose-50, .bg-rose-50\/70, .bg-rose-50\/90, .bg-red-50, .bg-red-50\/20, .bg-red-50\/30, .bg-red-50\/40, .bg-rose-100, .bg-red-100
+  ):not(.no-glass),
+  .dark .glass-modal :where(
+    .bg-rose-50, .bg-rose-50\/70, .bg-rose-50\/90, .bg-red-50, .bg-red-50\/20, .bg-red-50\/30, .bg-red-50\/40, .bg-rose-100, .bg-red-100
+  ):not(.no-glass) {
+    background-color: rgba(190, 48, 86, 0.26);
+    border-color: rgba(244, 114, 148, 0.32);
   }
 
-  .dark .academiq-glass-shell :where(.text-rose-800, .text-rose-700, .text-red-800, .text-red-700),
-  .dark .glass-modal :where(.text-rose-800, .text-rose-700, .text-red-800, .text-red-700) {
+  .dark .academiq-glass-shell :where(.text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-red-800, .text-red-700, .text-red-600):not(.no-glass),
+  .dark .glass-modal :where(.text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-red-800, .text-red-700, .text-red-600):not(.no-glass) {
     color: #fda4b8;
+  }
+
+  .dark .academiq-glass-shell :where(.bg-blue-50, .bg-blue-50\/30, .bg-blue-50\/50, .bg-blue-100):not(.no-glass),
+  .dark .glass-modal :where(.bg-blue-50, .bg-blue-50\/30, .bg-blue-50\/50, .bg-blue-100):not(.no-glass) {
+    background-color: rgba(37, 99, 235, 0.22);
+    border-color: rgba(147, 197, 253, 0.28);
+  }
+
+  .dark .academiq-glass-shell :where(.text-blue-800, .text-blue-700, .text-blue-600, .text-blue-500):not(.no-glass),
+  .dark .glass-modal :where(.text-blue-800, .text-blue-700, .text-blue-600, .text-blue-500):not(.no-glass) {
+    color: #93c5fd;
+  }
+
+  .dark .academiq-glass-shell :where(.bg-purple-50, .bg-purple-50\/60, .bg-purple-100, .bg-violet-50, .bg-violet-100):not(.no-glass),
+  .dark .glass-modal :where(.bg-purple-50, .bg-purple-50\/60, .bg-purple-100, .bg-violet-50, .bg-violet-100):not(.no-glass) {
+    background-color: rgba(147, 51, 234, 0.24);
+    border-color: rgba(216, 180, 254, 0.28);
+  }
+
+  .dark .academiq-glass-shell :where(.text-purple-900, .text-purple-800, .text-purple-700, .text-purple-600, .text-purple-500, .text-violet-900, .text-violet-800, .text-violet-700, .text-violet-600):not(.no-glass),
+  .dark .glass-modal :where(.text-purple-900, .text-purple-800, .text-purple-700, .text-purple-600, .text-purple-500, .text-violet-900, .text-violet-800, .text-violet-700, .text-violet-600):not(.no-glass) {
+    color: #e9d5ff;
+  }
+
+  .dark .academiq-glass-shell :where(.bg-teal-50, .bg-teal-100, .bg-cyan-50, .bg-cyan-100):not(.no-glass),
+  .dark .glass-modal :where(.bg-teal-50, .bg-teal-100, .bg-cyan-50, .bg-cyan-100):not(.no-glass) {
+    background-color: rgba(13, 148, 136, 0.24);
+    border-color: rgba(94, 234, 212, 0.28);
+  }
+
+  .dark .academiq-glass-shell :where(.text-teal-900, .text-teal-800, .text-teal-700, .text-teal-600, .text-cyan-900, .text-cyan-800, .text-cyan-700, .text-cyan-600):not(.no-glass),
+  .dark .glass-modal :where(.text-teal-900, .text-teal-800, .text-teal-700, .text-teal-600, .text-cyan-900, .text-cyan-800, .text-cyan-700, .text-cyan-600):not(.no-glass) {
+    color: #99f6e4;
   }
 
   .dark .glass-hero-teacher .text-white,

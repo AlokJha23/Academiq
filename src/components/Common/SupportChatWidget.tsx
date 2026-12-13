@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { generateSmartChatbotReply } from '../../utils/smartChatbotEngine';
+import { useAnimatedPresence } from './AnimatedModal';
 
 interface ChatMessage {
   id: string;
@@ -131,7 +132,9 @@ function formatTime(iso: string): string {
   }
 }
 
-export const SupportChatWidget: React.FC = () => {
+export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
+  hasBottomNav = false,
+}) => {
   const { user, teacher, student, role } = useAuth();
 
   const schoolName = useMemo(() => {
@@ -179,6 +182,7 @@ export const SupportChatWidget: React.FC = () => {
   }, [user, student, isTeacher, isStudent]);
 
   const [isOpen, setIsOpen] = useState(false);
+  const chatAnim = useAnimatedPresence(isOpen, 200);
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'contact'>(() =>
     contact.submitted ? 'chat' : 'contact'
@@ -198,6 +202,7 @@ export const SupportChatWidget: React.FC = () => {
       return true;
     }
   });
+  const welcomePopupAnim = useAnimatedPresence(!isOpen && showWelcomePopup, 180);
   const [unreadCount, setUnreadCount] = useState(0);
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
@@ -546,11 +551,21 @@ export const SupportChatWidget: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 flex flex-col items-end font-sans">
+    <div
+      className={`fixed right-3 sm:right-5 z-40 flex flex-col items-end font-sans ${
+        hasBottomNav
+          ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5'
+          : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+      }`}
+    >
       {/* Chat Window */}
-      {isOpen && (
+      {chatAnim.mounted && (
         <div
-          className={`mb-3 flex flex-col glass-modal rounded-3xl overflow-hidden transition-all duration-200 animate-in fade-in slide-in-from-bottom-4 ${
+          id="support-chat-window"
+          data-anim-stage={chatAnim.stage}
+          className={`mb-3 flex flex-col glass-modal rounded-3xl overflow-hidden transition-[width,height] duration-200 ${
+            chatAnim.stage === 'enter' ? 'anim-drawer-bottom-enter' : 'anim-drawer-bottom-exit'
+          } ${
             isExpanded
               ? 'w-[calc(100vw-2rem)] sm:w-[440px] h-[min(78vh,620px)]'
               : 'w-[calc(100vw-2rem)] sm:w-[370px] h-[min(72vh,540px)]'
@@ -649,7 +664,7 @@ export const SupportChatWidget: React.FC = () => {
 
           {/* Contact Form View */}
           {activeTab === 'contact' ? (
-            <div className="flex-1 overflow-y-auto p-4 bg-white/30 backdrop-blur-sm">
+            <div key="tab-contact" className="flex-1 overflow-y-auto p-4 bg-white/30 dark:bg-slate-950/60 backdrop-blur-sm tab-transition-enter">
               <div className="glass-card rounded-2xl p-4 space-y-4">
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">
@@ -760,7 +775,7 @@ export const SupportChatWidget: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setActiveTab('chat')}
-                        className="py-2 px-3 rounded-lg border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50"
+                        className="py-2 px-3 rounded-lg border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                       >
                         Back
                       </button>
@@ -772,16 +787,16 @@ export const SupportChatWidget: React.FC = () => {
           ) : (
             <>
               {/* Messages List */}
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-white/25 backdrop-blur-sm">
+              <div key="tab-chat" className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-white/25 dark:bg-slate-950/60 backdrop-blur-sm tab-transition-enter">
                 {messages.map((msg) => {
                   const isUserMsg = msg.role === 'user';
                   return (
                     <div
                       key={msg.id}
-                      className={`flex items-end gap-2 ${isUserMsg ? 'justify-end' : 'justify-start'}`}
+                      className={`flex items-end gap-2 animate-in fade-in slide-in-from-bottom-2 ${isUserMsg ? 'justify-end' : 'justify-start'}`}
                     >
                       {!isUserMsg && (
-                        <div className="w-7 h-7 rounded-lg bg-white/85 border border-white/80 p-0.5 shrink-0 shadow-xs overflow-hidden flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-lg bg-white/90 border border-white/80 p-0.5 shrink-0 shadow-xs overflow-hidden flex items-center justify-center no-glass">
                           <img
                             src={logoSrc}
                             alt={schoolName}
@@ -795,18 +810,19 @@ export const SupportChatWidget: React.FC = () => {
                       )}
 
                       <div
-                        className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-xs ${
+                        className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-xs no-glass ${
                           isUserMsg
-                            ? 'text-white rounded-br-sm border border-white/20 backdrop-blur-md'
-                            : 'bg-white/75 backdrop-blur-md text-slate-800 border border-white/85 rounded-bl-sm'
+                            ? 'bg-[#59213e] dark:bg-indigo-700 text-white rounded-br-sm border border-white/20 dark:border-indigo-400/35 backdrop-blur-md'
+                            : 'bg-white/90 dark:bg-slate-800/95 backdrop-blur-md text-slate-800 dark:text-slate-100 border border-slate-200/85 dark:border-white/15 rounded-bl-sm'
                         }`}
-                        style={isUserMsg ? { backgroundColor: 'rgba(89, 33, 62, 0.92)' } : undefined}
                       >
                         <FormattedMessageText text={msg.text} />
 
                         <div
                           className={`mt-1 flex items-center gap-2 text-[10px] ${
-                            isUserMsg ? 'text-indigo-200 justify-end' : 'text-slate-400 justify-between'
+                            isUserMsg
+                              ? 'text-indigo-100 dark:text-indigo-200 justify-end'
+                              : 'text-slate-500 dark:text-slate-300 justify-between'
                           }`}
                         >
                           <span>{formatTime(msg.timestamp)}</span>
@@ -815,12 +831,12 @@ export const SupportChatWidget: React.FC = () => {
                               type="button"
                               onClick={() => handleCopy(msg.id, msg.text)}
                               title="Copy reply"
-                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-0.5 text-slate-400 hover:text-slate-600"
+                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-0.5 text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                             >
                               {copiedId === msg.id ? (
                                 <>
-                                  <Check className="w-3 h-3 text-emerald-500" />
-                                  <span className="text-emerald-600">Copied</span>
+                                  <Check className="w-3 h-3 text-emerald-500 dark:text-emerald-300" />
+                                  <span className="text-emerald-600 dark:text-emerald-300">Copied</span>
                                 </>
                               ) : (
                                 <Copy className="w-3 h-3" />
@@ -836,8 +852,8 @@ export const SupportChatWidget: React.FC = () => {
                 {/* Quick Suggestions on Fresh Thread */}
                 {messages.length <= 2 && !isSending && (
                   <div className="pt-1 space-y-2">
-                    <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 px-1">
-                      <Sparkles className="w-3 h-3 text-indigo-500" />
+                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1 px-1">
+                      <Sparkles className="w-3 h-3 text-indigo-500 dark:text-indigo-300" />
                       Quick Questions
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -846,7 +862,7 @@ export const SupportChatWidget: React.FC = () => {
                           key={prompt}
                           type="button"
                           onClick={() => handleSendMessage(prompt)}
-                          className="text-left text-[11.5px] px-2.5 py-1.5 rounded-xl bg-white border border-indigo-100 text-indigo-900 hover:bg-indigo-50 hover:border-indigo-300 transition-colors shadow-2xs"
+                          className="text-left text-[11.5px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800/95 border border-indigo-200/80 dark:border-indigo-400/30 text-indigo-900 dark:text-indigo-100 hover:bg-indigo-50 dark:hover:bg-slate-700 hover:border-indigo-300 dark:hover:border-indigo-400/50 transition-colors shadow-2xs cursor-pointer no-glass"
                         >
                           {prompt}
                         </button>
@@ -858,7 +874,7 @@ export const SupportChatWidget: React.FC = () => {
                 {/* Typing Indicator */}
                 {isSending && (
                   <div className="flex items-end gap-2 justify-start">
-                    <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 p-0.5 shrink-0 overflow-hidden flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 p-0.5 shrink-0 overflow-hidden flex items-center justify-center no-glass">
                       <img
                         src={logoSrc}
                         alt={schoolName}
@@ -866,17 +882,17 @@ export const SupportChatWidget: React.FC = () => {
                         className="w-full h-full object-contain rounded"
                       />
                     </div>
-                    <div className="bg-white border border-slate-200/80 rounded-2xl rounded-bl-sm px-3.5 py-2.5 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0ms]" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+                    <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-white/15 rounded-2xl rounded-bl-sm px-3.5 py-2.5 flex items-center gap-1.5 no-glass">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-300 animate-bounce [animation-delay:0ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-300 animate-bounce [animation-delay:150ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-300 animate-bounce [animation-delay:300ms]" />
                     </div>
                   </div>
                 )}
 
                 {/* Inline Error Banner with Retry & Manual Mode Fallback */}
                 {errorMsg && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-2">
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/75 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-200 text-xs space-y-2 no-glass">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{errorMsg}</span>
@@ -886,7 +902,7 @@ export const SupportChatWidget: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleSendMessage(lastFailedPrompt, { isRetry: true })}
-                          className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold hover:bg-rose-700"
+                          className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold hover:bg-rose-700 cursor-pointer"
                         >
                           Retry
                         </button>
@@ -895,7 +911,7 @@ export const SupportChatWidget: React.FC = () => {
                           onClick={() =>
                             handleSendMessage(lastFailedPrompt, { forceManual: true, isRetry: true })
                           }
-                          className="px-2.5 py-1 rounded-md bg-white border border-rose-200 text-rose-800 text-[11px] font-semibold hover:bg-rose-100"
+                          className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-400/30 text-rose-800 dark:text-rose-200 text-[11px] font-semibold hover:bg-rose-100 dark:hover:bg-slate-700 cursor-pointer no-glass"
                         >
                           Answer via Manual Guide
                         </button>
@@ -909,14 +925,14 @@ export const SupportChatWidget: React.FC = () => {
 
               {/* Prompt to leave contact info if guest hasn't */}
               {!user && !contact.submitted && (
-                <div className="px-3.5 py-1.5 bg-indigo-50/80 border-t border-indigo-100 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-indigo-900 truncate">
+                <div className="px-3.5 py-1.5 bg-indigo-50/80 dark:bg-indigo-950/75 border-t border-indigo-100 dark:border-indigo-400/20 flex items-center justify-between gap-2 no-glass">
+                  <span className="text-[11px] text-indigo-900 dark:text-indigo-100 truncate">
                     Want a follow-up from faculty?
                   </span>
                   <button
                     type="button"
                     onClick={() => setActiveTab('contact')}
-                    className="text-[11px] font-semibold text-indigo-700 hover:underline shrink-0"
+                    className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-200 hover:underline shrink-0 cursor-pointer"
                   >
                     Add contact info
                   </button>
@@ -924,8 +940,8 @@ export const SupportChatWidget: React.FC = () => {
               )}
 
               {/* Input Composer */}
-              <div className="p-2.5 bg-white/55 backdrop-blur-md border-t border-white/70 shrink-0">
-                <div className="flex items-end gap-2 bg-white/75 border border-white/85 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-indigo-500/25 focus-within:border-indigo-400 focus-within:bg-white/95 transition-all">
+              <div className="p-2.5 bg-white/70 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/70 dark:border-white/12 shrink-0 no-glass">
+                <div className="flex items-end gap-2 bg-white/90 dark:bg-slate-800/95 border border-slate-200/90 dark:border-white/15 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-400 focus-within:bg-white dark:focus-within:bg-slate-800 transition-all no-glass">
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -933,15 +949,14 @@ export const SupportChatWidget: React.FC = () => {
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Ask anything in English or Hindi..."
-                    className="flex-1 bg-transparent resize-none text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none py-1.5 max-h-24"
+                    className="no-glass flex-1 bg-transparent resize-none text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none py-1.5 max-h-24"
                   />
                   <button
                     type="button"
                     disabled={!input.trim() || isSending}
                     onClick={() => handleSendMessage()}
                     aria-label="Send message"
-                    style={{ backgroundColor: '#59213e' }}
-                    className="p-2 rounded-lg text-white hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all shrink-0 mb-0.5"
+                    className="p-2 rounded-lg bg-[#59213e] dark:bg-indigo-600 text-white hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all shrink-0 mb-0.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>
@@ -954,21 +969,26 @@ export const SupportChatWidget: React.FC = () => {
 
       {/* Welcome Pop-up Bubble + Logo Launcher */}
       <div className="flex items-center gap-2.5">
-        {!isOpen && showWelcomePopup && (
-          <div className="hidden sm:flex items-center gap-2 glass-modal rounded-2xl px-3.5 py-2 max-w-[240px] animate-in fade-in slide-in-from-right-3">
+        {welcomePopupAnim.mounted && (
+          <div
+            data-anim-stage={welcomePopupAnim.stage}
+            className={`hidden sm:flex items-center gap-2 glass-modal rounded-2xl px-3.5 py-2 max-w-[240px] ${
+              welcomePopupAnim.stage === 'enter' ? 'anim-chat-pop-enter' : 'anim-chat-pop-exit'
+            }`}
+          >
             <button
               type="button"
               onClick={openWidget}
-              className="text-left text-xs font-medium text-slate-700 hover:text-indigo-700 transition-colors flex items-center gap-1.5"
+              className="text-left text-xs font-medium text-slate-700 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-200 transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <MessageSquare className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
               <span className="line-clamp-2">Hello! How can I help you today?</span>
             </button>
             <button
               type="button"
               onClick={dismissPopup}
               aria-label="Dismiss welcome message"
-              className="text-slate-400 hover:text-slate-600 p-0.5 shrink-0"
+              className="text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:hover:text-white p-0.5 shrink-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -982,7 +1002,7 @@ export const SupportChatWidget: React.FC = () => {
           aria-label={isOpen ? 'Close support chat' : `Open ${schoolName} assistant`}
           title={isOpen ? 'Minimize chat' : `${schoolName} Assistant`}
           style={{ borderColor: '#722b4e' }}
-          className="relative w-14 h-14 rounded-full bg-white/90 backdrop-blur-md border-[3px] shadow-xl hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center p-1 group"
+          className="relative w-14 h-14 rounded-full bg-white/95 backdrop-blur-md border-[3px] shadow-xl hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center p-1 group cursor-pointer no-glass"
         >
           <img
             src={logoSrc}

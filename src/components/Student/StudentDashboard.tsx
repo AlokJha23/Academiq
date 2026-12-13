@@ -26,6 +26,7 @@ import {
 import { NotesViewerModal } from '../Common/NotesViewerModal';
 import { isSuperAdminUser } from '../../utils/rbac';
 import { usePreferences } from '../../context/PreferencesContext';
+import { WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 interface StudentDashboardProps {
   onNavigate: (view: string, detailId?: string) => void;
@@ -79,11 +80,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
   }, []);
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-slate-500 text-sm">
-        Loading student learning portal...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading student learning portal..." />;
   }
 
   const attendancePercent = dashData?.attendance_percentage ?? dashData?.attendance?.percentage ?? 0;
@@ -528,13 +525,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
       </div>
 
       {/* Reader modal */}
-      {viewingMaterial && (
-        <NotesViewerModal
-          material={viewingMaterial}
-          onClose={() => setViewingMaterial(null)}
-          isStudent
-        />
-      )}
+      <NotesViewerModal
+        material={viewingMaterial}
+        onClose={() => setViewingMaterial(null)}
+        isStudent
+      />
     </div>
   );
 };

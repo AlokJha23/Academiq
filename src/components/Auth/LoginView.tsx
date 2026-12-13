@@ -39,6 +39,7 @@ import { openCookiePreferencesModal } from '../Common/CookieConsentBanner';
 import { usePreferences } from '../../context/PreferencesContext';
 import { PWAInstallButton } from '../Common/PWAInstallButton';
 import { LegalHelpModal, LegalHelpTab } from '../Common/LegalHelpModal';
+import { CompactNetworkBadge } from '../Common/NetworkStatusIndicator';
 
 type TabMode = 'teacher_login' | 'student_login' | 'teacher_signup' | 'student_signup';
 
@@ -305,7 +306,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
   };
 
   return (
-    <div className="min-h-screen glass-ambient-dark relative overflow-hidden text-slate-100 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen glass-ambient-dark relative overflow-x-clip text-slate-100 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
       {/* Background Ambient Glowing Orbs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
         <div className="glass-orb absolute -top-36 -left-32 w-[460px] h-[460px] rounded-full bg-rose-400/25 blur-3xl" />
@@ -314,8 +315,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
       </div>
 
       {/* Header */}
-      <header className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:py-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
           <img
             src="/logo.png"
             alt="Academiq Logo"
@@ -329,6 +330,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap justify-end">
+          <CompactNetworkBadge stickyOfflineOnly />
           <PWAInstallButton variant="dark" />
 
           <button
@@ -358,7 +360,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-12 gap-8 items-center">
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-12 gap-8 items-center page-transition-enter">
         {/* Left Column: Platform Features Overview */}
         <div className="lg:col-span-6 space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/20 backdrop-blur-md border border-indigo-300/30 text-indigo-200 text-xs font-medium">
@@ -379,25 +381,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
 
           {/* Key Platform Modules */}
           <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all">
+            <div style={{ '--stagger-i': 0 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
               <BookOpen className="w-5 h-5 text-indigo-300 mb-2" />
               <h3 className="text-xs font-bold text-white">Study Notes Library</h3>
               <p className="text-[11px] text-slate-300/80 mt-0.5">Organized by subject, chapter &amp; topic</p>
             </div>
 
-            <div className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all">
+            <div style={{ '--stagger-i': 1 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
               <CalendarCheck className="w-5 h-5 text-emerald-300 mb-2" />
               <h3 className="text-xs font-bold text-white">Daily Attendance</h3>
               <p className="text-[11px] text-slate-300/80 mt-0.5">Quick roll call &amp; monthly reports</p>
             </div>
 
-            <div className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all">
+            <div style={{ '--stagger-i': 2 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
               <ClipboardList className="w-5 h-5 text-amber-300 mb-2" />
               <h3 className="text-xs font-bold text-white">Assignments &amp; Quizzes</h3>
               <p className="text-[11px] text-slate-300/80 mt-0.5">Timed tests with automated grading</p>
             </div>
 
-            <div className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all">
+            <div style={{ '--stagger-i': 3 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
               <Award className="w-5 h-5 text-rose-300 mb-2" />
               <h3 className="text-xs font-bold text-white">Marks &amp; Report Cards</h3>
               <p className="text-[11px] text-slate-300/80 mt-0.5">Academic tracking with PDF exports</p>
@@ -407,7 +409,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
 
         {/* Right Column: Dynamic Frosted Glass Authentication Card */}
         <div className="lg:col-span-6">
-          <div className="bg-white/82 backdrop-blur-2xl text-slate-900 rounded-3xl shadow-[0_28px_70px_-16px_rgba(2,6,23,0.68),inset_0_1px_0_rgba(255,255,255,0.92)] border border-white/75 overflow-hidden">
+          <div className="bg-white/82 backdrop-blur-2xl text-slate-900 rounded-3xl shadow-[0_28px_70px_-16px_rgba(2,6,23,0.68),inset_0_1px_0_rgba(255,255,255,0.92)] border border-white/75 overflow-hidden anim-modal-enter">
             {/* Role / Auth Navigation Tabs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 bg-slate-900/5 backdrop-blur-md p-1.5 border-b border-white/60 text-xs font-semibold text-center gap-1">
               <button
@@ -488,7 +490,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
               </button>
             </div>
 
-            <div className="p-6 sm:p-8">
+            <div key={`${tab}-${isPasscodeUnlocked ? 'u' : 'l'}`} className="p-4 sm:p-8 tab-transition-enter">
               {displayError && (
                 <div id="auth-error-banner" className="mb-5 p-3 rounded-xl bg-red-50/85 backdrop-blur-sm border border-red-200 text-red-700 text-sm flex items-start gap-2.5">
                   <AlertCircle className="w-5 h-5 shrink-0 text-red-600 mt-0.5" />

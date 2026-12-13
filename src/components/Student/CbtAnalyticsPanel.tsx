@@ -10,6 +10,7 @@ import {
   Loader2,
   Target,
 } from 'lucide-react';
+import { AnimatedOverlay, useAnimatedPresenceValue, WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 interface CbtAnalyticsPanelProps {
   initialTestId?: string;
@@ -21,6 +22,7 @@ export const CbtAnalyticsPanel: React.FC<CbtAnalyticsPanelProps> = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [leaderboardModal, setLeaderboardModal] = useState<any | null>(null);
+  const leaderboardPresence = useAnimatedPresenceValue(leaderboardModal, 200);
   const [loadingBoard, setLoadingBoard] = useState(false);
 
   useEffect(() => {
@@ -54,12 +56,7 @@ export const CbtAnalyticsPanel: React.FC<CbtAnalyticsPanelProps> = () => {
   };
 
   if (loading) {
-    return (
-      <div className="py-16 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-        <span>Loading CBT rank, leaderboard & topic analytics...</span>
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading CBT rank, leaderboard & topic analytics..." />;
   }
 
   if (error) {
@@ -275,18 +272,24 @@ export const CbtAnalyticsPanel: React.FC<CbtAnalyticsPanelProps> = () => {
       </div>
 
       {/* Leaderboard Modal */}
-      {leaderboardModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] overflow-hidden">
+      <AnimatedOverlay
+        open={Boolean(leaderboardModal)}
+        onClose={() => setLeaderboardModal(null)}
+        backdropClassName="bg-slate-900/75 backdrop-blur-xs"
+        panelClassName="w-full max-w-2xl"
+        ariaLabel="Class Leaderboard"
+      >
+        {leaderboardPresence.value && (
+          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Trophy className="w-4 h-4 text-amber-600" />
-                  <span>{leaderboardModal.test?.title || 'Class Leaderboard'}</span>
+                  <span>{leaderboardPresence.value.test?.title || 'Class Leaderboard'}</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {leaderboardModal.participants} Participants • Topper: {leaderboardModal.topper_percentage}% • Avg:{' '}
-                  {leaderboardModal.average_percentage}%
+                  {leaderboardPresence.value.participants} Participants • Topper: {leaderboardPresence.value.topper_percentage}% • Avg:{' '}
+                  {leaderboardPresence.value.average_percentage}%
                 </p>
               </div>
               <button
@@ -310,7 +313,7 @@ export const CbtAnalyticsPanel: React.FC<CbtAnalyticsPanelProps> = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {(leaderboardModal.leaderboard || []).map((row: any) => (
+                  {(leaderboardPresence.value.leaderboard || []).map((row: any) => (
                     <tr
                       key={`${row.rank}-${row.student_roll}`}
                       className={row.is_me ? 'bg-indigo-50/70 font-semibold' : 'hover:bg-slate-50'}
@@ -333,8 +336,8 @@ export const CbtAnalyticsPanel: React.FC<CbtAnalyticsPanelProps> = () => {
               </table>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
     </div>
   );
 };

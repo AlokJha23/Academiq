@@ -167,9 +167,21 @@ export const StudentNotesLibrary: React.FC<StudentNotesLibraryProps> = ({
       {/* Grid of Notes */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {loading ? (
-          <div className="col-span-full py-12 text-center text-slate-400 text-xs">
-            Loading study notes library...
-          </div>
+          [0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              style={{ '--stagger-i': i } as React.CSSProperties}
+              className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 stagger-item"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-20 rounded-md skeleton-shimmer" />
+                <div className="w-5 h-5 rounded-md skeleton-shimmer" />
+              </div>
+              <div className="h-4 w-3/4 rounded-md skeleton-shimmer" />
+              <div className="h-3 w-1/2 rounded-md skeleton-shimmer" />
+              <div className="h-8 w-full rounded-lg skeleton-shimmer" />
+            </div>
+          ))
         ) : filteredMaterials.length === 0 ? (
           <div className="col-span-full py-12 text-center space-y-2">
             <p className="text-slate-400 text-xs">
@@ -249,14 +261,12 @@ export const StudentNotesLibrary: React.FC<StudentNotesLibraryProps> = ({
       </div>
 
       {/* Full In-App Reader Modal */}
-      {activeMaterial && (
-        <NotesViewerModal
-          material={activeMaterial}
-          onClose={() => setActiveMaterial(null)}
-          onToggleBookmark={handleToggleBookmark}
-          isStudent
-        />
-      )}
+      <NotesViewerModal
+        material={activeMaterial}
+        onClose={() => setActiveMaterial(null)}
+        onToggleBookmark={handleToggleBookmark}
+        isStudent
+      />
     </div>
   );
 };

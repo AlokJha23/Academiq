@@ -12,6 +12,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
+import { WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 function MemberAvatar({ name, photo }: { name: string; photo?: string }) {
   const [imgErr, setImgErr] = useState(false);
@@ -113,11 +114,7 @@ export const ClassMembersDirectory: React.FC = () => {
   }, [members, search]);
 
   if (loading) {
-    return (
-      <div className="glass-card rounded-2xl p-8 text-center text-sm text-slate-600">
-        Loading your class members...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading your class members..." />;
   }
 
   return (

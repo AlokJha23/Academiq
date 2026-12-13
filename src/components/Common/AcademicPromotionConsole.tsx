@@ -30,6 +30,7 @@ import {
   PromotionPreviewStudentRow,
 } from '../../utils/promotionEngine';
 import { generateStudentReportCardPDF } from '../../utils/pdfExport';
+import { WorkspaceSkeleton } from './AnimatedModal';
 
 interface SchoolOption {
   academy_id: string;
@@ -463,11 +464,9 @@ export const AcademicPromotionConsole: React.FC<AcademicPromotionConsoleProps> =
       )}
 
       {loading ? (
-        <div className="glass-card rounded-2xl p-10 text-center text-xs font-medium text-slate-500">
-          Loading class rosters &amp; historical archive records...
-        </div>
+        <WorkspaceSkeleton label="Loading class rosters & historical archive records..." />
       ) : activeTab === 'promote' ? (
-        <div className="space-y-5">
+        <div key="tab-promote" className="space-y-5 tab-transition-enter">
           {!canPromote && (
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-medium flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
@@ -863,7 +862,7 @@ export const AcademicPromotionConsole: React.FC<AcademicPromotionConsoleProps> =
         </div>
       ) : (
         /* Tab 2: Archived Academic Years Vault */
-        <div className="space-y-4">
+        <div key="tab-archives" className="space-y-4 tab-transition-enter">
           <div className="glass-card rounded-2xl p-4 border border-white/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
+import { AnimatedOverlay } from './AnimatedModal';
 
 interface OnboardingTourModalProps {
   open: boolean;
@@ -173,20 +174,21 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
     if (open) setStepIdx(0);
   }, [open, role]);
 
-  if (!open) return null;
-
   const steps = role === 'ADMIN' ? ADMIN_STEPS : role === 'TEACHER' ? TEACHER_STEPS : STUDENT_STEPS;
   const current = steps[stepIdx] || steps[0];
   const Icon = current.icon;
   const isLast = stepIdx === steps.length - 1;
 
   return (
-    <div
-      className="fixed inset-0 z-[72] flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4"
-      role="dialog"
-      aria-modal="true"
+    <AnimatedOverlay
+      open={open}
+      onClose={onClose}
+      zIndexClass="z-[72]"
+      backdropClassName="bg-slate-950/65 backdrop-blur-md"
+      panelClassName="w-full max-w-md"
+      ariaLabel="Onboarding quick tour"
     >
-      <div className="w-full max-w-md glass-modal rounded-3xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full glass-modal rounded-3xl overflow-hidden">
         {/* Step Hero Header */}
         <div className={`bg-gradient-to-br ${current.accent} p-6 text-white relative`}>
           <button
@@ -215,7 +217,7 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
         </div>
 
         {/* Step Content */}
-        <div className="p-6 space-y-5">
+        <div key={stepIdx} className="p-6 space-y-5 tab-transition-enter">
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
             {language === 'hi' ? current.descHi : current.descEn}
           </p>
@@ -283,6 +285,6 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

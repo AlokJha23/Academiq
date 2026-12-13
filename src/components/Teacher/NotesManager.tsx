@@ -21,6 +21,7 @@ import {
   Film,
   ExternalLink,
 } from 'lucide-react';
+import { AnimatedOverlay } from '../Common/AnimatedModal';
 
 interface NotesManagerProps {
   initialDetailMaterialId?: string;
@@ -302,7 +303,30 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ initialDetailMateria
 
       {/* Notes Grid */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-400">Loading resources...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" aria-busy="true">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              style={{ '--stagger-i': i } as React.CSSProperties}
+              className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 stagger-item"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-20 rounded-full skeleton-shimmer" />
+                <div className="h-4 w-12 rounded skeleton-shimmer" />
+              </div>
+              <div className="h-28 w-full rounded-xl skeleton-shimmer" />
+              <div className="h-4 w-3/4 rounded skeleton-shimmer" />
+              <div className="h-3 w-full rounded skeleton-shimmer" />
+              <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="h-3 w-20 rounded skeleton-shimmer" />
+                <div className="flex gap-2">
+                  <div className="w-7 h-7 rounded-lg skeleton-shimmer" />
+                  <div className="w-7 h-7 rounded-lg skeleton-shimmer" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       ) : filteredMaterials.length === 0 ? (
         <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
           <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
@@ -415,247 +439,248 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ initialDetailMateria
       )}
 
       {/* Upload New Notes Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">Upload Study Notes & Rich Media</h2>
-                  <p className="text-xs text-slate-500">Attach PDFs, photos, diagrams, and extra material formats</p>
-                </div>
+      <AnimatedOverlay
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        panelClassName="w-full max-w-2xl"
+        ariaLabel="Upload Study Notes & Rich Media"
+      >
+        <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
+          {/* Modal Header */}
+          <div className="p-4 sm:p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <BookOpen className="w-5 h-5" />
               </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Upload Study Notes & Rich Media</h2>
+                <p className="text-xs text-slate-500">Attach PDFs, photos, diagrams, and extra material formats</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(false)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Modal Form */}
+          <form onSubmit={handleCreateSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Resource Title *</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Electromagnetic Induction Master Revision Notes"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Target Class *</label>
+                <select
+                  value={className}
+                  onChange={(e) => setClassName(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="All Classes">All Classes (All Students)</option>
+                  {ALL_CLASSES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Subject *</label>
+                <select
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                >
+                  {subjectOptions.map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Type</label>
+                <select
+                  value={materialType}
+                  onChange={(e) => setMaterialType(e.target.value as any)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="pdf">PDF Document</option>
+                  <option value="image">Diagram / Photo</option>
+                  <option value="notes">Handwritten Notes</option>
+                  <option value="worksheet">Practice Worksheet</option>
+                  <option value="video">Video Lecture</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Chapter</label>
+                <input
+                  type="text"
+                  value={chapter}
+                  onChange={(e) => setChapter(e.target.value)}
+                  placeholder="e.g. Ray Optics"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Topic</label>
+                <input
+                  type="text"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="e.g. Prism Formula & Dispersion"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Description / Key Highlights</label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Summary of formulas, derivation points, and key questions included..."
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            {/* External URL or Cloud Resource Link */}
+            <div className="p-3.5 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
+              <label className="block text-xs font-bold text-indigo-950 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <ExternalLink className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Direct Web Link / Google Drive / Video URL</span>
+                </span>
+                <span className="text-[10px] font-normal text-indigo-600">Optional</span>
+              </label>
+              <input
+                type="text"
+                value={externalUrl}
+                onChange={(e) => setExternalUrl(e.target.value)}
+                placeholder="Paste Google Drive, YouTube, Dropbox, or PDF link (e.g. drive.google.com/...)"
+                className="w-full px-3 py-2 text-xs border border-indigo-200 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 font-mono"
+              />
+              <p className="text-[11px] text-slate-500">
+                Students will be able to click and open this link directly from their study material viewer.
+              </p>
+            </div>
+
+            {/* Multi-Format File Attachment Section */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700">
+                Attach Files (PDFs, Images, Diagrams, Sheets)
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer transition-colors">
+                  <ImageIcon className="w-4 h-4 text-indigo-600" />
+                  <span>Upload Picture / Diagram</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+
+                <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer transition-colors">
+                  <FileText className="w-4 h-4 text-red-600" />
+                  <span>Upload PDF Notes</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.doc,.docx"
+                    multiple
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {/* Attached items list */}
+              {attachments.length > 0 && (
+                <div className="space-y-1.5 mt-2">
+                  {attachments.map((att, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                    >
+                      <div className="flex items-center gap-2 overflow-hidden">
+                        {att.type === 'image' ? (
+                          <ImageIcon className="w-4 h-4 text-indigo-500 shrink-0" />
+                        ) : (
+                          <FileText className="w-4 h-4 text-red-500 shrink-0" />
+                        )}
+                        <span className="truncate font-medium text-slate-800">{att.name}</span>
+                        <span className="text-[10px] text-slate-400 shrink-0">({att.size})</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeAttachment(index)}
+                        className="text-slate-400 hover:text-red-600 p-1"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Markdown or Formula Text Notes (Optional)</label>
+              <textarea
+                rows={4}
+                value={contentText}
+                onChange={(e) => setContentText(e.target.value)}
+                placeholder="Paste formulas, derivation steps, or markdown notes here..."
+                className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            {/* Submit / Actions */}
+            <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition-colors shadow-xs cursor-pointer"
+              >
+                {submitting ? 'Uploading...' : 'Publish Material'}
               </button>
             </div>
-
-            {/* Modal Form */}
-            <form onSubmit={handleCreateSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Resource Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Electromagnetic Induction Master Revision Notes"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Class *</label>
-                  <select
-                    value={className}
-                    onChange={(e) => setClassName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="All Classes">All Classes (All Students)</option>
-                    {ALL_CLASSES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Subject *</label>
-                  <select
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                  >
-                    {subjectOptions.map((sub) => (
-                      <option key={sub} value={sub}>{sub}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Type</label>
-                  <select
-                    value={materialType}
-                    onChange={(e) => setMaterialType(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="pdf">PDF Document</option>
-                    <option value="image">Diagram / Photo</option>
-                    <option value="notes">Handwritten Notes</option>
-                    <option value="worksheet">Practice Worksheet</option>
-                    <option value="video">Video Lecture</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Chapter</label>
-                  <input
-                    type="text"
-                    value={chapter}
-                    onChange={(e) => setChapter(e.target.value)}
-                    placeholder="e.g. Ray Optics"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Topic</label>
-                  <input
-                    type="text"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    placeholder="e.g. Prism Formula & Dispersion"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Description / Key Highlights</label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Summary of formulas, derivation points, and key questions included..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              {/* External URL or Cloud Resource Link */}
-              <div className="p-3.5 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
-                <label className="block text-xs font-bold text-indigo-950 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <ExternalLink className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Direct Web Link / Google Drive / Video URL</span>
-                  </span>
-                  <span className="text-[10px] font-normal text-indigo-600">Optional</span>
-                </label>
-                <input
-                  type="text"
-                  value={externalUrl}
-                  onChange={(e) => setExternalUrl(e.target.value)}
-                  placeholder="Paste Google Drive, YouTube, Dropbox, or PDF link (e.g. drive.google.com/...)"
-                  className="w-full px-3 py-2 text-xs border border-indigo-200 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 font-mono"
-                />
-                <p className="text-[11px] text-slate-500">
-                  Students will be able to click and open this link directly from their study material viewer.
-                </p>
-              </div>
-
-              {/* Multi-Format File Attachment Section */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">
-                  Attach Files (PDFs, Images, Diagrams, Sheets)
-                </label>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer transition-colors">
-                    <ImageIcon className="w-4 h-4 text-indigo-600" />
-                    <span>Upload Picture / Diagram</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-
-                  <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer transition-colors">
-                    <FileText className="w-4 h-4 text-red-600" />
-                    <span>Upload PDF Notes</span>
-                    <input
-                      type="file"
-                      accept="application/pdf,.doc,.docx"
-                      multiple
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {/* Attached items list */}
-                {attachments.length > 0 && (
-                  <div className="space-y-1.5 mt-2">
-                    {attachments.map((att, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
-                      >
-                        <div className="flex items-center gap-2 overflow-hidden">
-                          {att.type === 'image' ? (
-                            <ImageIcon className="w-4 h-4 text-indigo-500 shrink-0" />
-                          ) : (
-                            <FileText className="w-4 h-4 text-red-500 shrink-0" />
-                          )}
-                          <span className="truncate font-medium text-slate-800">{att.name}</span>
-                          <span className="text-[10px] text-slate-400 shrink-0">({att.size})</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => removeAttachment(index)}
-                          className="text-slate-400 hover:text-red-600 p-1"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Markdown or Formula Text Notes (Optional)</label>
-                <textarea
-                  rows={4}
-                  value={contentText}
-                  onChange={(e) => setContentText(e.target.value)}
-                  placeholder="Paste formulas, derivation steps, or markdown notes here..."
-                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              {/* Submit / Actions */}
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition-colors shadow-xs"
-                >
-                  {submitting ? 'Uploading...' : 'Publish Material'}
-                </button>
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
-      )}
+      </AnimatedOverlay>
 
       {/* Notes Viewer Modal */}
-      {selectedMaterialForView && (
-        <NotesViewerModal
-          material={selectedMaterialForView}
-          onClose={() => setSelectedMaterialForView(null)}
-          isStudent={false}
-        />
-      )}
+      <NotesViewerModal
+        material={selectedMaterialForView}
+        onClose={() => setSelectedMaterialForView(null)}
+        isStudent={false}
+      />
     </div>
   );
 };

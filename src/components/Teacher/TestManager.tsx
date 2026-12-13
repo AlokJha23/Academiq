@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Test, TestQuestion, TestResult } from '../../types';
 import { ALL_CLASSES } from '../../constants/academic';
 import { QuestionBankModal } from './QuestionBankModal';
+import { AnimatedOverlay, useAnimatedPresenceValue } from '../Common/AnimatedModal';
 import {
   Award,
   Plus,
@@ -33,6 +34,7 @@ export const TestManager: React.FC = () => {
   const [isBankManageOpen, setIsBankManageOpen] = useState(false);
   const [isBankImportOpen, setIsBankImportOpen] = useState(false);
   const [selectedTestResults, setSelectedTestResults] = useState<any | null>(null);
+  const resultsPresence = useAnimatedPresenceValue(selectedTestResults, 200);
   const [selectedTestAnalytics, setSelectedTestAnalytics] = useState<any | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
 
@@ -329,7 +331,33 @@ export const TestManager: React.FC = () => {
 
       {/* Tests List */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-400">Loading tests...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={`test-skeleton-${i}`}
+              style={{ '--stagger-i': i } as React.CSSProperties}
+              className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 stagger-item"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="h-5 w-16 rounded-full skeleton-shimmer" />
+                <div className="h-5 w-20 rounded-full skeleton-shimmer" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-4 w-3/4 rounded-md skeleton-shimmer" />
+                <div className="h-3 w-full rounded-md skeleton-shimmer" />
+              </div>
+              <div className="grid grid-cols-3 gap-2 py-2.5 px-3 bg-slate-50 rounded-xl border border-slate-100">
+                <div className="h-7 rounded-md skeleton-shimmer" />
+                <div className="h-7 rounded-md skeleton-shimmer" />
+                <div className="h-7 rounded-md skeleton-shimmer" />
+              </div>
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div className="h-3 w-20 rounded-md skeleton-shimmer" />
+                <div className="h-7 w-28 rounded-lg skeleton-shimmer" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : tests.length === 0 ? (
         <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
           <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
@@ -342,14 +370,15 @@ export const TestManager: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {tests.map((test) => {
+          {tests.map((test, idx) => {
             const totalQ = test.questions?.length || 0;
             const maxMarks = test.max_marks || test.total_marks || (totalQ * 4);
 
             return (
               <div
                 key={test.id}
-                className="bg-white rounded-2xl border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all p-5 flex flex-col justify-between"
+                style={{ '--stagger-i': Math.min(idx, 6) } as React.CSSProperties}
+                className="bg-white rounded-2xl border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all p-5 flex flex-col justify-between stagger-item"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -406,9 +435,14 @@ export const TestManager: React.FC = () => {
       )}
 
       {/* CREATE CBT TEST MODAL */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in">
+      <AnimatedOverlay
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        backdropClassName="bg-slate-900/70 backdrop-blur-xs"
+        panelClassName="w-full max-w-4xl"
+        ariaLabel="Create CBT Mock Test"
+      >
+        <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
@@ -549,7 +583,7 @@ export const TestManager: React.FC = () => {
                 </div>
 
                 {canUseQuestionBank && isAiDrawerOpen && (
-                  <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3">
+                  <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3 tab-transition-enter">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4 text-emerald-600" />
@@ -803,17 +837,25 @@ export const TestManager: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
         </div>
-      )}
+      </AnimatedOverlay>
 
       {/* VIEW TEST RESULTS & OPTIONAL RANK ANALYTICS MODAL */}
-      {selectedTestResults && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[88vh] overflow-hidden">
+      <AnimatedOverlay
+        open={Boolean(selectedTestResults)}
+        onClose={() => {
+          setSelectedTestResults(null);
+          setSelectedTestAnalytics(null);
+        }}
+        backdropClassName="bg-slate-900/70 backdrop-blur-xs"
+        panelClassName="w-full max-w-4xl"
+        ariaLabel="CBT Test Results & Analytics"
+      >
+        {resultsPresence.value && (
+          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[88vh] overflow-hidden">
             <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">{selectedTestResults.test?.title}</h3>
+                <h3 className="text-base font-bold text-slate-900">{resultsPresence.value.test?.title}</h3>
                 <p className="text-xs text-slate-500">
                   {canUseRankAnalytics
                     ? 'CBT Rank Leaderboard, Topper Benchmarking & Section Accuracy'
@@ -834,9 +876,20 @@ export const TestManager: React.FC = () => {
 
             <div className="p-6 overflow-y-auto space-y-6">
               {canUseRankAnalytics && loadingAnalytics && (
-                <div className="py-4 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-                  <span>Computing class rank & weak-section analytics...</span>
+                <div className="space-y-4 tab-transition-enter" aria-busy="true">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div className="h-2.5 w-20 rounded skeleton-shimmer" />
+                        <div className="h-6 w-14 rounded-md skeleton-shimmer" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div className="h-3.5 w-48 rounded skeleton-shimmer" />
+                    <div className="h-2 w-full rounded-full skeleton-shimmer" />
+                    <div className="h-2 w-4/5 rounded-full skeleton-shimmer" />
+                  </div>
                 </div>
               )}
 
@@ -949,13 +1002,13 @@ export const TestManager: React.FC = () => {
               {/* Standard Submission Ledger (always shown when analytics is disabled or no analytics loaded) */}
               {(!canUseRankAnalytics || !selectedTestAnalytics) && (
                 <>
-                  {!selectedTestResults.results || selectedTestResults.results.length === 0 ? (
+                  {!resultsPresence.value.results || resultsPresence.value.results.length === 0 ? (
                     <div className="py-8 text-center text-xs text-slate-400">
                       No submissions yet recorded for this mock test.
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {selectedTestResults.results.map((res: TestResult, idx: number) => (
+                      {resultsPresence.value.results.map((res: TestResult, idx: number) => (
                         <div
                           key={idx}
                           className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between"
@@ -983,8 +1036,8 @@ export const TestManager: React.FC = () => {
               )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
 
       {/* Question Bank Modals (Admin Feature Gated) */}
       {canUseQuestionBank && (

@@ -23,6 +23,7 @@ import {
   Check,
   ChevronRight,
 } from 'lucide-react';
+import { AnimatedOverlay, ListSkeleton } from '../Common/AnimatedModal';
 
 const SUBJECT_LIST = ['All', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'English', 'Computer Science'];
 
@@ -342,7 +343,9 @@ export const StudentDoubts: React.FC<StudentDoubtsProps> = ({ initialDetailDoubt
 
           {/* Doubt Cards */}
           {loading ? (
-            <div className="py-12 text-center text-slate-400 text-xs">Loading doubts forum...</div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-2">
+              <ListSkeleton rows={4} />
+            </div>
           ) : filteredDoubts.length === 0 ? (
             <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
@@ -686,9 +689,14 @@ export const StudentDoubts: React.FC<StudentDoubtsProps> = ({ initialDetailDoubt
       </div>
 
       {/* Ask Doubt Modal */}
-      {isAskModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in">
+      <AnimatedOverlay
+        open={isAskModalOpen}
+        onClose={() => setIsAskModalOpen(false)}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-2xl"
+        ariaLabel="Ask a Question or Doubt"
+      >
+        <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="p-4 sm:p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -868,8 +876,7 @@ export const StudentDoubts: React.FC<StudentDoubtsProps> = ({ initialDetailDoubt
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

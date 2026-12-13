@@ -4,6 +4,7 @@ import { NotificationItem } from '../../types';
 import { Bell, Check, X, BookOpen, FileCheck2, HelpCircle, Megaphone, Award, MessageSquare, KeyRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminUser } from '../../utils/rbac';
+import { useAnimatedPresence, ListSkeleton } from './AnimatedModal';
 
 interface NotificationDrawerProps {
   isOpen?: boolean;
@@ -32,13 +33,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
     }
   };
 
+  const { mounted, stage } = useAnimatedPresence(isOpen, 190);
+
   useEffect(() => {
     if (isOpen) {
       loadNotifications();
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') onClose();
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
     }
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!mounted) return null;
+  const isEntering = stage === 'enter';
 
   const handleMarkAsRead = async (id: string, item?: NotificationItem) => {
     try {
@@ -100,23 +109,32 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       {/* Backdrop for easy closing on touch/click outside */}
       <div
         id="notifications-backdrop"
+        data-anim-stage={stage}
         onClick={onClose}
-        className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-md"
+        className={`fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-md ${
+          isEntering ? 'anim-backdrop-enter' : 'anim-backdrop-exit'
+        }`}
       />
 
       {/* Notification Modal Card */}
       <div
         id="notifications-dropdown-menu"
-        className="fixed top-16 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-96 max-w-md glass-modal rounded-3xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        data-anim-stage={stage}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Notifications"
+        className={`fixed top-16 right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-96 max-w-md glass-modal rounded-3xl z-50 overflow-hidden ${
+          isEntering ? 'anim-drawer-topright-enter' : 'anim-drawer-topright-exit'
+        }`}
       >
-        <div className="p-3.5 bg-white/50 border-b border-slate-200/60 flex items-center justify-between">
+        <div className="p-3.5 bg-white/50 dark:bg-slate-900/75 border-b border-slate-200/60 dark:border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-600">
+            <div className="p-1.5 rounded-lg bg-indigo-500/15 dark:bg-indigo-500/25 text-indigo-600 dark:text-indigo-200">
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-900">Notifications</span>
-              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 font-bold tabular-nums">
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Notifications</span>
+              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/15 dark:bg-indigo-500/30 text-indigo-700 dark:text-indigo-200 font-bold tabular-nums">
                 {notifications.filter((n) => !n.is_read).length} new
               </span>
             </div>
@@ -128,7 +146,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 id="mark-all-read-btn"
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
+                className="text-[11px] text-indigo-600 dark:text-indigo-200 hover:text-indigo-800 dark:hover:text-white font-semibold cursor-pointer"
               >
                 Mark all as read
               </button>
@@ -137,7 +155,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               id="close-notifications-btn"
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/60 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
               aria-label="Close notifications"
             >
               <X className="w-4 h-4" />
@@ -145,21 +163,22 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </div>
         </div>
 
-        <div className="max-h-96 overflow-y-auto divide-y divide-slate-200/50">
+        <div className="max-h-96 overflow-y-auto divide-y divide-slate-200/50 dark:divide-white/10">
           {loading ? (
-            <div className="p-6 text-center text-xs text-slate-500">Loading notifications...</div>
+            <ListSkeleton rows={4} />
           ) : notifications.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              <Bell className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
+              <Bell className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50 soft-float" />
               <span>No notifications right now.</span>
             </div>
           ) : (
-            notifications.map((item) => (
+            notifications.map((item, idx) => (
               <div
                 key={item.id}
+                style={{ '--stagger-i': Math.min(idx, 8) } as React.CSSProperties}
                 onClick={() => handleMarkAsRead(item.id, item)}
-                className={`p-3 text-xs transition-colors flex items-start gap-3 cursor-pointer ${
-                  item.is_read ? 'hover:bg-white/60' : 'bg-indigo-500/10 hover:bg-indigo-500/15 font-medium'
+                className={`p-3 text-xs transition-colors flex items-start gap-3 cursor-pointer stagger-item ${
+                  item.is_read ? 'hover:bg-white/60 dark:hover:bg-white/5' : 'bg-indigo-500/10 hover:bg-indigo-500/15 font-medium'
                 }`}
               >
                 <div className="mt-0.5 p-1.5 rounded-lg bg-white/75 border border-white/80 shrink-0">

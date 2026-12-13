@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { isSuperAdminUser } from '../../utils/rbac';
 import { usePreferences } from '../../context/PreferencesContext';
+import { WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 interface TeacherDashboardProps {
   onNavigate: (view: string, detailId?: string) => void;
@@ -83,11 +84,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
   }, []);
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-slate-500 text-sm">
-        Loading teacher analytics dashboard...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading teacher analytics dashboard..." />;
   }
 
   const presentPercentage =

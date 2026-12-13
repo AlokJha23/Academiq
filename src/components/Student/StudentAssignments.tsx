@@ -14,6 +14,7 @@ import {
   Send,
   Paperclip,
 } from 'lucide-react';
+import { AnimatedOverlay, useAnimatedPresenceValue } from '../Common/AnimatedModal';
 
 interface StudentAssignmentsProps {
   initialDetailAssignmentId?: string;
@@ -39,6 +40,8 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
   const [viewingFeedbackAssignment, setViewingFeedbackAssignment] = useState<Assignment | null>(
     null
   );
+  const submitPresence = useAnimatedPresenceValue(activeSubmittingAssignment, 200);
+  const feedbackPresence = useAnimatedPresenceValue(viewingFeedbackAssignment, 200);
 
   const loadAssignments = async (silent = false) => {
     try {
@@ -162,9 +165,21 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
       {/* Assignments List */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {loading ? (
-          <div className="col-span-full py-12 text-center text-slate-400 text-xs">
-            Loading homework tasks...
-          </div>
+          [0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              style={{ '--stagger-i': i } as React.CSSProperties}
+              className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 stagger-item"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-20 rounded-md skeleton-shimmer" />
+                <div className="h-4 w-16 rounded-md skeleton-shimmer" />
+              </div>
+              <div className="h-4 w-3/4 rounded-md skeleton-shimmer" />
+              <div className="h-3 w-1/2 rounded-md skeleton-shimmer" />
+              <div className="h-10 w-full rounded-lg skeleton-shimmer" />
+            </div>
+          ))
         ) : assignments.length === 0 ? (
           <div className="col-span-full py-12 text-center text-slate-400 text-xs">
             No assignments assigned at this time.
@@ -254,18 +269,24 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
       </div>
 
       {/* Homework Submission Modal */}
-      {activeSubmittingAssignment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
+      <AnimatedOverlay
+        open={Boolean(activeSubmittingAssignment)}
+        onClose={() => setActiveSubmittingAssignment(null)}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-2xl"
+        ariaLabel="Submit Assignment Response"
+      >
+        {submitPresence.value && (
+          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
             <div className="p-5 bg-amber-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold">Submit Assignment Response</h3>
-                <p className="text-amber-200 text-xs">{activeSubmittingAssignment.title}</p>
+                <p className="text-amber-200 text-xs">{submitPresence.value.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveSubmittingAssignment(null)}
-                className="p-1 rounded text-amber-200 hover:text-white"
+                className="p-1 rounded text-amber-200 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -275,11 +296,11 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
                 <span className="font-bold text-slate-800">Task Instructions:</span>
                 <p className="text-slate-600 whitespace-pre-wrap">
-                  {activeSubmittingAssignment.instructions}
+                  {submitPresence.value.instructions}
                 </p>
                 <div className="text-[11px] text-slate-500 pt-1 font-mono">
-                  Max Marks: {activeSubmittingAssignment.max_marks} • Due Date:{' '}
-                  {activeSubmittingAssignment.due_date}
+                  Max Marks: {submitPresence.value.max_marks} • Due Date:{' '}
+                  {submitPresence.value.due_date}
                 </div>
               </div>
 
@@ -350,22 +371,28 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
 
       {/* Graded Feedback Modal */}
-      {viewingFeedbackAssignment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
+      <AnimatedOverlay
+        open={Boolean(viewingFeedbackAssignment)}
+        onClose={() => setViewingFeedbackAssignment(null)}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-lg"
+        ariaLabel="Teacher Evaluation and Feedback"
+      >
+        {feedbackPresence.value && (
+          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
             <div className="p-5 bg-emerald-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold">Teacher Evaluation & Feedback</h3>
-                <p className="text-emerald-200 text-xs">{viewingFeedbackAssignment.title}</p>
+                <p className="text-emerald-200 text-xs">{feedbackPresence.value.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingFeedbackAssignment(null)}
-                className="p-1 rounded text-emerald-200 hover:text-white"
+                className="p-1 rounded text-emerald-200 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -378,8 +405,8 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
                     Marks Awarded
                   </span>
                   <span className="text-2xl font-black text-emerald-900 font-mono">
-                    {viewingFeedbackAssignment.my_submission?.marks_obtained} /{' '}
-                    {viewingFeedbackAssignment.max_marks}
+                    {feedbackPresence.value.my_submission?.marks_obtained} /{' '}
+                    {feedbackPresence.value.max_marks}
                   </span>
                 </div>
                 <Award className="w-10 h-10 text-emerald-600" />
@@ -388,14 +415,14 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
               <div className="space-y-1">
                 <span className="font-bold text-slate-800">Teacher's Comments & Guidance:</span>
                 <p className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 italic">
-                  "{viewingFeedbackAssignment.my_submission?.feedback || 'Good attempt!'}"
+                  "{feedbackPresence.value.my_submission?.feedback || 'Good attempt!'}"
                 </p>
               </div>
 
               <div className="space-y-1">
                 <span className="font-bold text-slate-800">Your Submitted Response:</span>
                 <p className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 font-mono text-[11px] max-h-36 overflow-y-auto">
-                  {viewingFeedbackAssignment.my_submission?.content_text}
+                  {feedbackPresence.value.my_submission?.content_text}
                 </p>
               </div>
 
@@ -410,8 +437,8 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
     </div>
   );
 };

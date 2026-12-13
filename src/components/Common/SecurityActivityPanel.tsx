@@ -22,6 +22,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { usePreferences } from '../../context/PreferencesContext';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ListSkeleton } from './AnimatedModal';
 
 interface SecurityActivityPanelProps {
   onOpenLegalHelp?: (tab: 'privacy' | 'terms' | 'help') => void;
@@ -320,9 +321,7 @@ export const SecurityActivityPanel: React.FC<SecurityActivityPanelProps> = ({
 
         {/* Recent Device Activity List */}
         {loading ? (
-          <p className="text-xs text-slate-400 py-4 text-center">
-            {language === 'hi' ? 'लॉगिन इतिहास लोड हो रहा है...' : 'Loading device history...'}
-          </p>
+          <ListSkeleton rows={3} compact />
         ) : history.length === 0 ? (
           <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
             {t('sec.noHistory')}

@@ -155,6 +155,7 @@ function seoDeployDomainPlugin(): Plugin {
 }
 
 export default defineConfig(() => {
+  const enableHmr = process.env.ENABLE_HMR === 'true' && process.env.DISABLE_HMR !== 'true';
   return {
     plugins: [
       react(),
@@ -164,7 +165,8 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         manifest: false,
         devOptions: {
-          enabled: true,
+          enabled: enableHmr,
+          type: 'module',
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webmanifest}'],

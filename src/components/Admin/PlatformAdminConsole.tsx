@@ -54,6 +54,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { isSuperAdminEmail, isSuperAdminUser } from '../../utils/rbac';
+import { AnimatedOverlay, ListSkeleton, useAnimatedPresenceValue, WorkspaceSkeleton } from '../Common/AnimatedModal';
 import {
   SCHOOL_FEATURES_CATALOG,
   ALL_SCHOOL_FEATURE_KEYS,
@@ -612,11 +613,7 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
   }
 
   if (loading && !overview) {
-    return (
-      <div className="p-10 text-center text-slate-500 text-sm">
-        Loading Control Center...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading Control Center..." />;
   }
 
   if (previewLoading || previewSchoolData) {
@@ -1294,7 +1291,7 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
               </div>
 
               {schoolDetailLoading ? (
-                <div className="p-8 text-center text-xs text-slate-500">Loading school profile...</div>
+                <ListSkeleton rows={4} />
               ) : (
                 <>
                   {/* Full School Profile Card */}
@@ -2724,155 +2721,190 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
       )}
 
       {/* Admin Support Action: Temporary Password Reset Modal */}
-      {resetTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4">
-          <div className="w-full max-w-md glass-modal rounded-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-gradient-to-r from-indigo-800 to-indigo-950 px-5 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
-                  <KeyRound className="w-4 h-4 text-amber-300" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold">
-                    {resetResult ? 'Temporary Password Generated' : 'Reset Member Password'}
-                  </h3>
-                  <p className="text-[11px] text-indigo-200">
-                    Admin Support Action • {resetTarget.role}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setResetTarget(null);
-                  setResetResult(null);
-                }}
-                className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <AdminResetPasswordModalWrapper
+        resetTarget={resetTarget}
+        resetResult={resetResult}
+        resettingPassword={resettingPassword}
+        copiedReset={copiedReset}
+        onClose={() => {
+          setResetTarget(null);
+          setResetResult(null);
+        }}
+        onConfirm={handleConfirmResetPassword}
+        onCopy={handleCopyResetCredentials}
+      />
+    </div>
+  );
+};
 
-            <div className="p-5 space-y-4">
-              {!resetResult ? (
-                <>
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+const AdminResetPasswordModalWrapper: React.FC<{
+  resetTarget: any | null;
+  resetResult: any | null;
+  resettingPassword: boolean;
+  copiedReset: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  onCopy: () => void;
+}> = ({
+  resetTarget,
+  resetResult,
+  resettingPassword,
+  copiedReset,
+  onClose,
+  onConfirm,
+  onCopy,
+}) => {
+  const { value: activeTarget } = useAnimatedPresenceValue(resetTarget, 200);
+  const { value: activeResult } = useAnimatedPresenceValue(resetResult, 200);
+
+  return (
+    <AnimatedOverlay
+      open={Boolean(resetTarget)}
+      onClose={onClose}
+      panelClassName="w-full max-w-md"
+      ariaLabel="Reset Member Password"
+    >
+      {activeTarget && (
+        <div className="w-full glass-modal rounded-2xl overflow-hidden">
+          <div className="bg-gradient-to-r from-indigo-800 to-indigo-950 px-5 py-4 text-white flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
+                <KeyRound className="w-4 h-4 text-amber-300" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold">
+                  {activeResult ? 'Temporary Password Generated' : 'Reset Member Password'}
+                </h3>
+                <p className="text-[11px] text-indigo-200">
+                  Admin Support Action • {activeTarget.role}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-4">
+            {!activeResult ? (
+              <>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Member:</span>
+                    <span className="font-bold text-slate-900">{activeTarget.name}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Login ID:</span>
+                    <span className="font-mono font-semibold text-slate-800">
+                      {activeTarget.login_id || '—'}
+                    </span>
+                  </div>
+                  {activeTarget.email && (
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-500">Member:</span>
-                      <span className="font-bold text-slate-900">{resetTarget.name}</span>
+                      <span className="text-slate-500">Email:</span>
+                      <span className="font-medium text-slate-800 truncate">{activeTarget.email}</span>
                     </div>
+                  )}
+                  {activeTarget.academy_name && (
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-500">Login ID:</span>
-                      <span className="font-mono font-semibold text-slate-800">
-                        {resetTarget.login_id || '—'}
+                      <span className="text-slate-500">School:</span>
+                      <span className="font-medium text-slate-800">{activeTarget.academy_name}</span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Generating a temporary password will immediately invalidate their old password and prompt them to set a new permanent password when they next sign in.
+                </p>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onConfirm}
+                    disabled={resettingPassword}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>{resettingPassword ? 'Generating...' : 'Generate Temp Password'}</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-800 font-bold">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Password Reset Successful</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1 text-slate-700 pt-1">
+                    <div>
+                      <span className="text-slate-500">User:</span>{' '}
+                      <strong>{activeResult.name}</strong> ({activeResult.role})
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Login ID / Email:</span>{' '}
+                      <span className="font-mono font-semibold">{activeResult.login_id}</span>
+                      {activeResult.email ? ` • ${activeResult.email}` : ''}
+                    </div>
+                  </div>
+                  <div className="mt-2 p-3 rounded-lg bg-white border border-emerald-300 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">
+                        Temporary Password (Shown Once)
+                      </span>
+                      <span className="text-base font-mono font-extrabold text-slate-900 tracking-wide select-all">
+                        {activeResult.temporary_password}
                       </span>
                     </div>
-                    {resetTarget.email && (
-                      <div className="flex justify-between gap-2">
-                        <span className="text-slate-500">Email:</span>
-                        <span className="font-medium text-slate-800 truncate">{resetTarget.email}</span>
-                      </div>
-                    )}
-                    {resetTarget.academy_name && (
-                      <div className="flex justify-between gap-2">
-                        <span className="text-slate-500">School:</span>
-                        <span className="font-medium text-slate-800">{resetTarget.academy_name}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Generating a temporary password will immediately invalidate their old password and prompt them to set a new permanent password when they next sign in.
-                  </p>
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => setResetTarget(null)}
-                      className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      onClick={onCopy}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800 text-white text-xs font-semibold hover:bg-indigo-900 transition-colors shrink-0 cursor-pointer"
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleConfirmResetPassword}
-                      disabled={resettingPassword}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold disabled:opacity-50"
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>{resettingPassword ? 'Generating...' : 'Generate Temp Password'}</span>
+                      {copiedReset ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-300" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
                     </button>
                   </div>
-                </>
-              ) : (
-                <>
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-2 text-xs">
-                    <div className="flex items-center gap-2 text-emerald-800 font-bold">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>Password Reset Successful</span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-1 text-slate-700 pt-1">
-                      <div>
-                        <span className="text-slate-500">User:</span>{' '}
-                        <strong>{resetResult.name}</strong> ({resetResult.role})
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Login ID / Email:</span>{' '}
-                        <span className="font-mono font-semibold">{resetResult.login_id}</span>
-                        {resetResult.email ? ` • ${resetResult.email}` : ''}
-                      </div>
-                    </div>
-                    <div className="mt-2 p-3 rounded-lg bg-white border border-emerald-300 flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">
-                          Temporary Password (Shown Once)
-                        </span>
-                        <span className="text-base font-mono font-extrabold text-slate-900 tracking-wide select-all">
-                          {resetResult.temporary_password}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCopyResetCredentials}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800 text-white text-xs font-semibold hover:bg-indigo-900 transition-colors shrink-0"
-                      >
-                        {copiedReset ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-300" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
+                </div>
 
-                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-                    Share this temporary password privately with the member. On next login, they will be asked to choose their own permanent password.
-                  </p>
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                  Share this temporary password privately with the member. On next login, they will be asked to choose their own permanent password.
+                </p>
 
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResetTarget(null);
-                        setResetResult(null);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
-                    >
-                      Done
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
-    </div>
+    </AnimatedOverlay>
   );
 };

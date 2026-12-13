@@ -17,6 +17,7 @@ import {
   X,
   Loader2,
 } from 'lucide-react';
+import { ListSkeleton } from './AnimatedModal';
 
 interface LeaveAndPtmPanelProps {
   mode: 'teacher' | 'student';
@@ -233,12 +234,9 @@ export const LeaveAndPtmPanel: React.FC<LeaveAndPtmPanelProps> = ({ mode }) => {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-          <span>Loading records...</span>
-        </div>
+        <ListSkeleton rows={4} />
       ) : activeTab === 'leaves' ? (
-        <div className="space-y-6">
+        <div key="tab-leaves" className="space-y-6 tab-transition-enter">
           {/* Student Apply Leave Form */}
           {mode === 'student' && (
             <form
@@ -417,7 +415,7 @@ export const LeaveAndPtmPanel: React.FC<LeaveAndPtmPanelProps> = ({ mode }) => {
           )}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div key="tab-ptm" className="space-y-6 tab-transition-enter">
           {/* Teacher Create PTM Form */}
           {mode === 'teacher' && (
             <form

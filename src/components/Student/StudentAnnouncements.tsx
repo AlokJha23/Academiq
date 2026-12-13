@@ -14,6 +14,7 @@ import {
   Download,
   Play,
 } from 'lucide-react';
+import { ListSkeleton } from '../Common/AnimatedModal';
 
 interface StudentAnnouncementsProps {
   initialDetailAnnouncementId?: string;
@@ -77,8 +78,8 @@ export const StudentAnnouncements: React.FC<StudentAnnouncementsProps> = ({
       {/* Announcements List */}
       <div className="space-y-4">
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs">
-            Loading notices...
+          <div className="bg-white rounded-2xl border border-slate-200 p-2">
+            <ListSkeleton rows={4} />
           </div>
         ) : announcements.length === 0 ? (
           <div className="py-12 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">

@@ -3,6 +3,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { StudentArchiveRecord } from '../../types';
 import { CalendarCheck, Archive } from 'lucide-react';
+import { WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 export const StudentAttendance: React.FC = () => {
   const { student } = useAuth();
@@ -33,11 +34,7 @@ export const StudentAttendance: React.FC = () => {
   }, []);
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-slate-400 text-xs">
-        Loading attendance history...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading attendance history..." />;
   }
 
   const selectedBatch =

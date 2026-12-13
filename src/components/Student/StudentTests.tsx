@@ -19,6 +19,7 @@ import {
   BarChart3,
   Trophy,
 } from 'lucide-react';
+import { AnimatedOverlay, useAnimatedPresenceValue } from '../Common/AnimatedModal';
 
 interface StudentTestsProps {
   initialDetailTestId?: string;
@@ -49,6 +50,14 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [reviewTest, setReviewTest] = useState<Test | null>(null);
   const [solutionFilter, setSolutionFilter] = useState<'all' | 'correct' | 'incorrect' | 'unattempted'>('all');
+  const scorecardPresence = useAnimatedPresenceValue(
+    testResult && reviewTest ? { result: testResult, test: reviewTest } : null,
+    200
+  );
+  const leaderboardPresence = useAnimatedPresenceValue(
+    canUseRankAnalytics && quickLeaderboard ? quickLeaderboard : null,
+    200
+  );
 
   const loadTests = async (silent = false) => {
     try {
@@ -316,12 +325,30 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
           </div>
 
           {canUseRankAnalytics && activeMainTab === 'analytics' ? (
-            <CbtAnalyticsPanel />
+            <div key="analytics-tab" className="tab-transition-enter">
+              <CbtAnalyticsPanel />
+            </div>
           ) : (
-            <>
+            <div key="tests-tab" className="tab-transition-enter">
           {/* Test Cards Grid */}
           {loading ? (
-            <div className="py-12 text-center text-slate-400 text-xs">Loading available tests...</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  style={{ '--stagger-i': i } as React.CSSProperties}
+                  className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 stagger-item"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-24 rounded-full skeleton-shimmer" />
+                    <div className="h-4 w-32 rounded-full skeleton-shimmer" />
+                  </div>
+                  <div className="h-5 w-3/4 rounded-lg skeleton-shimmer" />
+                  <div className="h-3 w-full rounded-md skeleton-shimmer" />
+                  <div className="h-14 w-full rounded-xl skeleton-shimmer" />
+                </div>
+              ))}
+            </div>
           ) : tests.length === 0 ? (
             <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
@@ -416,14 +443,14 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
               })}
             </div>
           )}
-            </>
+            </div>
           )}
         </div>
       )}
 
       {/* ACTIVE CBT TEST FULL ENVIRONMENT */}
       {activeTest && (
-        <div className="fixed inset-0 z-50 bg-slate-900 flex flex-col overflow-hidden select-none">
+        <div className="fixed inset-0 z-50 bg-slate-900 flex flex-col overflow-hidden select-none anim-modal-enter">
           {/* Top Exam Header */}
           <div className="bg-slate-800 text-white px-4 sm:px-6 py-3 border-b border-slate-700 flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3">
@@ -708,9 +735,16 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
       )}
 
       {/* SUBMIT CONFIRMATION MODAL */}
-      {isSubmitConfirmationOpen && activeTest && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl space-y-4">
+      <AnimatedOverlay
+        open={Boolean(isSubmitConfirmationOpen && activeTest)}
+        onClose={() => setIsSubmitConfirmationOpen(false)}
+        zIndexClass="z-60"
+        backdropClassName="bg-slate-900/75 backdrop-blur-xs"
+        panelClassName="w-full max-w-md"
+        ariaLabel="Confirm CBT Submission"
+      >
+        {activeTest && (
+          <div className="w-full bg-white rounded-2xl p-6 shadow-2xl space-y-4">
             <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
               <Award className="w-6 h-6" />
             </div>
@@ -761,13 +795,24 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
 
       {/* CBT RESULT & SCORECARD ANALYTICS MODAL (PW / Allen Style) */}
-      {testResult && reviewTest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl glass-modal rounded-3xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in">
+      <AnimatedOverlay
+        open={Boolean(testResult && reviewTest)}
+        onClose={() => {
+          setTestResult(null);
+          setReviewTest(null);
+        }}
+        panelClassName="w-full max-w-4xl"
+        ariaLabel="Examination Result and Rank Analysis"
+      >
+        {scorecardPresence.value && (() => {
+          const activeResult = scorecardPresence.value.result;
+          const activeReviewTest = scorecardPresence.value.test;
+          return (
+          <div className="w-full glass-modal rounded-3xl flex flex-col max-h-[92vh] overflow-hidden">
             {/* Scorecard Header */}
             <div className="p-4 sm:p-6 border-b border-white/15 glass-hero-teacher text-white flex items-start justify-between">
               <div>
@@ -775,10 +820,10 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
                   Examination Result & Rank Analysis
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-white mt-1">
-                  {reviewTest.title}
+                  {activeReviewTest.title}
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Evaluated on NTA +4 / -1 Marking Pattern • Candidate: {testResult.student_name || student?.name || 'Student'}
+                  Evaluated on NTA +4 / -1 Marking Pattern • Candidate: {activeResult.student_name || student?.name || 'Student'}
                 </p>
               </div>
 
@@ -788,7 +833,7 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
                   setTestResult(null);
                   setReviewTest(null);
                 }}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -801,45 +846,45 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
                 <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-100 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Total Score</span>
                   <div className="text-2xl sm:text-3xl font-black text-indigo-950 mt-1">
-                    {testResult.score_obtained || testResult.marks_obtained}
-                    <span className="text-sm font-semibold text-indigo-500"> / {testResult.max_marks || testResult.total_marks}</span>
+                    {activeResult.score_obtained || activeResult.marks_obtained}
+                    <span className="text-sm font-semibold text-indigo-500"> / {activeResult.max_marks || activeResult.total_marks}</span>
                   </div>
-                  <span className="text-[10px] font-semibold text-indigo-600">Percentage: {testResult.percentage}%</span>
+                  <span className="text-[10px] font-semibold text-indigo-600">Percentage: {activeResult.percentage}%</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Accuracy</span>
                   <div className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1">
-                    {testResult.accuracy || 85}%
+                    {activeResult.accuracy || 85}%
                   </div>
-                  <span className="text-[10px] font-semibold text-emerald-600">{testResult.correct_count || 0} Correct Questions</span>
+                  <span className="text-[10px] font-semibold text-emerald-600">{activeResult.correct_count || 0} Correct Questions</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Est. Rank / Percentile</span>
                   <div className="text-2xl sm:text-3xl font-black text-amber-950 mt-1">
-                    {testResult.percentile || 98.2}%ile
+                    {activeResult.percentile || 98.2}%ile
                   </div>
-                  <span className="text-[10px] font-semibold text-amber-600">Rank: #{testResult.rank || 1} in Batch</span>
+                  <span className="text-[10px] font-semibold text-amber-600">Rank: #{activeResult.rank || 1} in Batch</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Grade / Status</span>
                   <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
-                    {testResult.grade || 'A+'}
+                    {activeResult.grade || 'A+'}
                   </div>
                   <span className="text-[10px] font-semibold text-emerald-600">QUALIFIED</span>
                 </div>
               </div>
 
               {/* Section-Wise Breakdown Table */}
-              {testResult.section_scores && Object.keys(testResult.section_scores).length > 0 && (
+              {activeResult.section_scores && Object.keys(activeResult.section_scores).length > 0 && (
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                     Section-Wise Score Breakdown
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {Object.entries(testResult.section_scores).map(([sec, sc]: [string, any]) => (
+                    {Object.entries(activeResult.section_scores).map(([sec, sc]: [string, any]) => (
                       <div key={sec} className="p-3 bg-white rounded-xl border border-slate-200">
                         <span className="text-xs font-bold text-slate-900 block">{sec}</span>
                         <div className="flex items-center justify-between mt-1 text-xs text-slate-600">
@@ -879,9 +924,9 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
                 </div>
 
                 <div className="space-y-4">
-                  {(reviewTest.questions || []).map((q, idx) => {
+                  {(activeReviewTest.questions || []).map((q, idx) => {
                     const qKey = q.id || `q-${idx}`;
-                    const studentAns = (testResult.student_answers?.[qKey] || testResult.student_answers?.[idx.toString()] || '').toUpperCase();
+                    const studentAns = (activeResult.student_answers?.[qKey] || activeResult.student_answers?.[idx.toString()] || '').toUpperCase();
                     const correctAns = (q.correct_option || q.correct_answer || 'A').toUpperCase();
                     const isCorrect = studentAns === correctAns;
                     const isUnattempted = !studentAns;
@@ -984,12 +1029,12 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
               </span>
 
               <div className="flex items-center gap-2">
-                {canUseRankAnalytics && reviewTest?.id && (
+                {canUseRankAnalytics && activeReviewTest?.id && (
                   <button
                     type="button"
                     onClick={async () => {
                       try {
-                        const res = await api.student.getTestLeaderboard(reviewTest.id);
+                        const res = await api.student.getTestLeaderboard(activeReviewTest.id);
                         setQuickLeaderboard(res);
                       } catch (err: any) {
                         alert(err.message || 'Unable to load leaderboard.');
@@ -1015,22 +1060,30 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
               </div>
             </div>
           </div>
-        </div>
-      )}
+          );
+        })()}
+      </AnimatedOverlay>
 
       {/* Quick Class Leaderboard Modal (Gated by cbt_rank_analytics) */}
-      {canUseRankAnalytics && quickLeaderboard && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] overflow-hidden">
+      <AnimatedOverlay
+        open={Boolean(canUseRankAnalytics && quickLeaderboard)}
+        onClose={() => setQuickLeaderboard(null)}
+        zIndexClass="z-[70]"
+        backdropClassName="bg-slate-900/75 backdrop-blur-xs"
+        panelClassName="w-full max-w-2xl"
+        ariaLabel="Class Leaderboard"
+      >
+        {leaderboardPresence.value && (
+          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Trophy className="w-4 h-4 text-amber-600" />
-                  <span>{quickLeaderboard.test?.title || 'Class Leaderboard'}</span>
+                  <span>{leaderboardPresence.value.test?.title || 'Class Leaderboard'}</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {quickLeaderboard.participants} Participants • Topper: {quickLeaderboard.topper_percentage}% • Class Avg:{' '}
-                  {quickLeaderboard.average_percentage}%
+                  {leaderboardPresence.value.participants} Participants • Topper: {leaderboardPresence.value.topper_percentage}% • Class Avg:{' '}
+                  {leaderboardPresence.value.average_percentage}%
                 </p>
               </div>
               <button
@@ -1053,7 +1106,7 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {(quickLeaderboard.leaderboard || []).map((row: any) => (
+                  {(leaderboardPresence.value.leaderboard || []).map((row: any) => (
                     <tr
                       key={`${row.rank}-${row.student_roll}`}
                       className={row.is_me ? 'bg-indigo-50/70 font-semibold' : 'hover:bg-slate-50'}
@@ -1076,8 +1129,8 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
               </table>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
     </div>
   );
 };

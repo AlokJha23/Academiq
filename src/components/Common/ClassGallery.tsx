@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Camera,
   ChevronLeft,
@@ -20,6 +21,7 @@ import {
 import { api } from '../../services/api';
 import { GalleryAlbumCategory, GalleryPhoto } from '../../types';
 import { readImageFileAsDataUrl } from '../../utils/imageUpload';
+import { AnimatedOverlay, ListSkeleton, useAnimatedPresence, useAnimatedPresenceValue } from './AnimatedModal';
 
 interface ClassGalleryProps {
   role: 'TEACHER' | 'STUDENT' | 'ADMIN';
@@ -341,6 +343,10 @@ export const ClassGallery: React.FC<ClassGalleryProps> = ({
   };
 
   const activeLightboxPhoto = lightboxIdx !== null ? photos[lightboxIdx] : null;
+  const lightboxPresence = useAnimatedPresenceValue(
+    activeLightboxPhoto && lightboxIdx !== null ? { photo: activeLightboxPhoto, index: lightboxIdx } : null,
+    200
+  );
 
   const visibleClassTabs = useMemo(() => {
     if (!isStaffEditor) {
@@ -537,11 +543,15 @@ export const ClassGallery: React.FC<ClassGalleryProps> = ({
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="glass-card rounded-2xl overflow-hidden border border-white/50 animate-pulse">
-              <div className="aspect-[4/3] bg-white/30" />
-              <div className="p-4 space-y-2">
-                <div className="h-4 w-2/3 bg-white/40 rounded" />
-                <div className="h-3 w-1/2 bg-white/30 rounded" />
+            <div
+              key={n}
+              style={{ '--stagger-i': n - 1 } as React.CSSProperties}
+              className="glass-card rounded-2xl overflow-hidden border border-white/50 stagger-item"
+            >
+              <div className="aspect-[4/3] skeleton-shimmer" />
+              <div className="p-4 space-y-2.5">
+                <div className="h-4 w-2/3 skeleton-shimmer rounded-lg" />
+                <div className="h-3 w-1/2 skeleton-shimmer rounded-md" />
               </div>
             </div>
           ))}
@@ -681,12 +691,17 @@ export const ClassGallery: React.FC<ClassGalleryProps> = ({
       )}
 
       {/* Upload Photos Modal (Authorized Teachers & Admin Only) */}
-      {showUploadModal && isStaffEditor && canUpload && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
-          <form
-            onSubmit={handleUploadSubmit}
-            className="glass-card rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 border border-white/60 space-y-4 shadow-2xl"
-          >
+      <AnimatedOverlay
+        open={showUploadModal && isStaffEditor && canUpload}
+        onClose={() => setShowUploadModal(false)}
+        backdropClassName="bg-black/55 backdrop-blur-sm"
+        panelClassName="w-full max-w-xl"
+        ariaLabel="Upload Class Gallery Photos"
+      >
+        <form
+          onSubmit={handleUploadSubmit}
+          className="glass-card rounded-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-white/60 space-y-4 shadow-2xl"
+        >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-extrabold text-[var(--theme-text-primary)]">
@@ -863,13 +878,17 @@ export const ClassGallery: React.FC<ClassGalleryProps> = ({
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </AnimatedOverlay>
 
       {/* Head Teacher / Admin Faculty Gallery Upload Access Modal */}
-      {showAccessModal && canManagePermissions && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-card rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6 border border-white/60 space-y-4 shadow-2xl">
+      <AnimatedOverlay
+        open={showAccessModal && canManagePermissions}
+        onClose={() => setShowAccessModal(false)}
+        backdropClassName="bg-black/55 backdrop-blur-sm"
+        panelClassName="w-full max-w-lg"
+        ariaLabel="Gallery Upload Permissions"
+      >
+        <div className="glass-card rounded-2xl w-full max-h-[85vh] overflow-y-auto p-6 border border-white/60 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-[var(--theme-accent)]" />
@@ -893,7 +912,7 @@ export const ClassGallery: React.FC<ClassGalleryProps> = ({
             </div>
 
             {loadingStaff ? (
-              <p className="text-sm text-[var(--theme-text-muted)] py-6 text-center">Loading faculty list...</p>
+              <ListSkeleton rows={4} compact />
             ) : staffList.length === 0 ? (
               <p className="text-sm text-[var(--theme-text-muted)] py-6 text-center">No faculty members found.</p>
             ) : (
@@ -939,93 +958,107 @@ export const ClassGallery: React.FC<ClassGalleryProps> = ({
               </div>
             )}
           </div>
-        </div>
-      )}
+      </AnimatedOverlay>
 
       {/* Fullscreen Slideshow Lightbox */}
-      {activeLightboxPhoto && lightboxIdx !== null && (
+      {lightboxPresence.mounted && lightboxPresence.value && createPortal(
         <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6"
+          data-anim-stage={lightboxPresence.stage}
+          className={`fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 ${
+            lightboxPresence.stage === 'enter' ? 'anim-backdrop-enter' : 'anim-backdrop-exit'
+          }`}
           onClick={() => setLightboxIdx(null)}
         >
-          <div className="flex items-center justify-between text-white" onClick={(e) => e.stopPropagation()}>
-            <div className="min-w-0">
-              <div className="text-xs text-white/70">
-                {activeLightboxPhoto.class_name === 'General' ? 'School Events' : activeLightboxPhoto.class_name} ·{' '}
-                {CATEGORY_LABEL_MAP[activeLightboxPhoto.category] || 'Album'} ·{' '}
-                {activeLightboxPhoto.event_date || activeLightboxPhoto.created_at?.slice(0, 10)}
+          <div
+            className={`flex flex-col justify-between flex-1 min-h-0 ${
+              lightboxPresence.stage === 'enter' ? 'anim-modal-enter' : 'anim-modal-exit'
+            }`}
+          >
+            <div className="flex items-center justify-between text-white" onClick={(e) => e.stopPropagation()}>
+              <div className="min-w-0">
+                <div className="text-xs text-white/70">
+                  {lightboxPresence.value.photo.class_name === 'General'
+                    ? 'School Events'
+                    : lightboxPresence.value.photo.class_name}{' '}
+                  · {CATEGORY_LABEL_MAP[lightboxPresence.value.photo.category] || 'Album'} ·{' '}
+                  {lightboxPresence.value.photo.event_date || lightboxPresence.value.photo.created_at?.slice(0, 10)}
+                </div>
+                <h3 className="text-base sm:text-lg font-bold truncate">{lightboxPresence.value.photo.title}</h3>
               </div>
-              <h3 className="text-base sm:text-lg font-bold truncate">{activeLightboxPhoto.title}</h3>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => handleLike(lightboxPresence.value!.photo, e)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
+                >
+                  <Heart
+                    className={`w-4 h-4 ${
+                      lightboxPresence.value.photo.liked_by?.includes(currentUserId) ? 'fill-rose-500 text-rose-500' : ''
+                    }`}
+                  />
+                  <span className="tabular-nums">{lightboxPresence.value.photo.liked_by?.length || 0}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleDownload(lightboxPresence.value!.photo, e)}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  aria-label="Download photo"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx(null)}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  aria-label="Close lightbox"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={(e) => handleLike(activeLightboxPhoto, e)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
-              >
-                <Heart
-                  className={`w-4 h-4 ${
-                    activeLightboxPhoto.liked_by?.includes(currentUserId) ? 'fill-rose-500 text-rose-500' : ''
-                  }`}
-                />
-                <span className="tabular-nums">{activeLightboxPhoto.liked_by?.length || 0}</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => handleDownload(activeLightboxPhoto, e)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                aria-label="Download photo"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setLightboxIdx(null)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                aria-label="Close lightbox"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div className="relative flex-1 flex items-center justify-center my-4 min-h-0" onClick={(e) => e.stopPropagation()}>
+              {photos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIdx((lightboxPresence.value!.index - 1 + photos.length) % photos.length)
+                  }
+                  className="absolute left-2 sm:left-4 p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white cursor-pointer"
+                  aria-label="Previous photo"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+              )}
+              <img
+                src={lightboxPresence.value.photo.image_url}
+                alt={lightboxPresence.value.photo.title}
+                referrerPolicy="no-referrer"
+                className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+              />
+              {photos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx((lightboxPresence.value!.index + 1) % photos.length)}
+                  className="absolute right-2 sm:right-4 p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white cursor-pointer"
+                  aria-label="Next photo"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              )}
+            </div>
+
+            <div className="text-center text-white/80 text-xs sm:text-sm max-w-2xl mx-auto" onClick={(e) => e.stopPropagation()}>
+              {lightboxPresence.value.photo.caption && <p className="mb-1">{lightboxPresence.value.photo.caption}</p>}
+              <p className="text-white/50 text-xs tabular-nums">
+                Uploaded by {lightboxPresence.value.photo.uploader_name} · Photo {lightboxPresence.value.index + 1} of{' '}
+                {photos.length}
+              </p>
             </div>
           </div>
-
-          <div className="relative flex-1 flex items-center justify-center my-4 min-h-0" onClick={(e) => e.stopPropagation()}>
-            {photos.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setLightboxIdx((lightboxIdx - 1 + photos.length) % photos.length)}
-                className="absolute left-2 sm:left-4 p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white cursor-pointer"
-                aria-label="Previous photo"
-              >
-                <ChevronLeft className="w-6 h-6" />
-              </button>
-            )}
-            <img
-              src={activeLightboxPhoto.image_url}
-              alt={activeLightboxPhoto.title}
-              referrerPolicy="no-referrer"
-              className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
-            />
-            {photos.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setLightboxIdx((lightboxIdx + 1) % photos.length)}
-                className="absolute right-2 sm:right-4 p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white cursor-pointer"
-                aria-label="Next photo"
-              >
-                <ChevronRight className="w-6 h-6" />
-              </button>
-            )}
-          </div>
-
-          <div className="text-center text-white/80 text-xs sm:text-sm max-w-2xl mx-auto" onClick={(e) => e.stopPropagation()}>
-            {activeLightboxPhoto.caption && <p className="mb-1">{activeLightboxPhoto.caption}</p>}
-            <p className="text-white/50 text-xs tabular-nums">
-              Uploaded by {activeLightboxPhoto.uploader_name} · Photo {lightboxIdx + 1} of {photos.length}
-            </p>
-          </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

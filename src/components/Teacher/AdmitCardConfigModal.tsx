@@ -4,14 +4,17 @@ import { api } from '../../services/api';
 import { ALL_CLASSES } from '../../constants/academic';
 import { AdmitCardConfig, AdmitCardScheduleRow, StudentProfile, TeacherProfile } from '../../types';
 import { generateAdmitCardPDF, generateStudentIdCardsPDF } from '../../utils/cardPdfExport';
+import { AnimatedOverlay } from '../Common/AnimatedModal';
 
 interface AdmitCardConfigModalProps {
+  open?: boolean;
   students: StudentProfile[];
   teacher: TeacherProfile | null;
   onClose: () => void;
 }
 
 export const AdmitCardConfigModal: React.FC<AdmitCardConfigModalProps> = ({
+  open = true,
   students,
   teacher,
   onClose,
@@ -116,8 +119,13 @@ export const AdmitCardConfigModal: React.FC<AdmitCardConfigModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl glass-modal rounded-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95">
+    <AnimatedOverlay
+      open={open}
+      onClose={onClose}
+      panelClassName="w-full max-w-3xl my-6"
+      ariaLabel="Student ID Cards and Exam Admit Cards"
+    >
+      <div className="w-full glass-modal rounded-2xl overflow-hidden">
         <div className="p-5 bg-gradient-to-r from-indigo-800 to-indigo-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <IdCard className="w-5 h-5 text-emerald-300" />
@@ -316,6 +324,6 @@ export const AdmitCardConfigModal: React.FC<AdmitCardConfigModalProps> = ({
           </form>
         </div>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

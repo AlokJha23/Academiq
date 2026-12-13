@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { useAnimatedPresence } from './AnimatedModal';
 
 const CONSENT_STORAGE_KEY = 'academiq_cookie_consent_v1';
 
@@ -17,6 +18,7 @@ export function openCookiePreferencesModal(): void {
 
 export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasBottomNav = false }) => {
   const [visible, setVisible] = useState(false);
+  const bannerAnim = useAnimatedPresence(visible, 200);
   const [showCustomize, setShowCustomize] = useState(false);
   const [allowPreferences, setAllowPreferences] = useState(true);
 
@@ -59,14 +61,19 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
     setShowCustomize(false);
   };
 
-  if (!visible) return null;
+  if (!bannerAnim.mounted) return null;
 
   return (
     <aside
+      data-anim-stage={bannerAnim.stage}
       role="dialog"
       aria-label="Cookie and local storage preferences"
       className={`fixed left-3 right-3 sm:left-6 sm:right-auto sm:max-w-md z-40 glass-modal rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 text-slate-900 shadow-xl ${
-        hasBottomNav ? 'bottom-16 lg:bottom-5' : 'bottom-4'
+        bannerAnim.stage === 'enter' ? 'anim-drawer-bottom-enter' : 'anim-drawer-bottom-exit'
+      } ${
+        hasBottomNav
+          ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5'
+          : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
       }`}
     >
       <div className="flex items-start justify-between gap-2.5">

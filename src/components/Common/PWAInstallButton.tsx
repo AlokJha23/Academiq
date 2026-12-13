@@ -19,9 +19,10 @@ import {
   PWAAndroidBrowser,
 } from '../../hooks/usePWAInstall';
 import { usePreferences } from '../../context/PreferencesContext';
+import { AnimatedOverlay } from './AnimatedModal';
 
 interface PWAInstallButtonProps {
-  variant?: 'compact' | 'pill' | 'card' | 'dark';
+  variant?: 'compact' | 'chip' | 'pill' | 'card' | 'dark';
   className?: string;
 }
 
@@ -81,7 +82,7 @@ const DeviceInstallGuideContent: React.FC<DeviceStepsViewProps> = ({
   return (
     <div className="space-y-3">
       {/* Separate Device Section Switcher (Android | iPhone | Laptop) */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+      <div className="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
         {platformTabs.map((tab) => {
           const Icon = tab.icon;
           const isSelected = activePlatform === tab.id;
@@ -90,17 +91,17 @@ const DeviceInstallGuideContent: React.FC<DeviceStepsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onSelectPlatform(tab.id)}
-              className={`px-2 py-2 rounded-lg text-[11px] font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`min-w-0 px-1.5 sm:px-2 py-2 rounded-lg text-[10px] sm:text-[11px] font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-indigo-700 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-white hover:text-slate-900'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{tab.label}</span>
+              <span className="truncate max-w-full leading-tight">{tab.label}</span>
               {tab.badge && (
                 <span
-                  className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold leading-none ${
+                  className={`text-[8px] sm:text-[9px] px-1 sm:px-1.5 py-0.5 rounded font-extrabold leading-none truncate max-w-full ${
                     isSelected
                       ? 'bg-emerald-400/25 text-emerald-100'
                       : 'bg-emerald-100 text-emerald-700'
@@ -116,7 +117,7 @@ const DeviceInstallGuideContent: React.FC<DeviceStepsViewProps> = ({
 
       {/* ANDROID PROCESS SECTION */}
       {activePlatform === 'android' && (
-        <div className="space-y-2.5">
+        <div key="android" className="space-y-2.5 tab-transition-enter">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
             <div className="flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -219,7 +220,7 @@ const DeviceInstallGuideContent: React.FC<DeviceStepsViewProps> = ({
 
       {/* IPHONE / IPAD (iOS) PROCESS SECTION */}
       {activePlatform === 'iphone' && (
-        <div className="space-y-2.5">
+        <div key="iphone" className="space-y-2.5 tab-transition-enter">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs">
             <div className="flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-indigo-700 shrink-0" />
@@ -311,7 +312,7 @@ const DeviceInstallGuideContent: React.FC<DeviceStepsViewProps> = ({
 
       {/* DESKTOP / LAPTOP PROCESS SECTION */}
       {activePlatform === 'desktop' && (
-        <div className="space-y-2.5">
+        <div key="desktop" className="space-y-2.5 tab-transition-enter">
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs">
             <Laptop className="w-4 h-4 text-slate-700 shrink-0" />
             <span className="font-bold text-slate-900">
@@ -525,6 +526,23 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       );
     }
 
+    if (variant === 'chip') {
+      if (isInstalled) return null;
+      return (
+        <button
+          type="button"
+          onClick={() => void promptInstall()}
+          disabled={isInstalling}
+          title={`${label} (${devicePlatform === 'iphone' ? 'iPhone' : devicePlatform === 'android' ? 'Android' : 'iPhone & Android'})`}
+          aria-label={label}
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50/95 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${className}`}
+        >
+          <Download className="w-3 h-3 shrink-0" />
+          <span>{language === 'hi' ? 'इंस्टॉल' : 'Install'}</span>
+        </button>
+      );
+    }
+
     // compact header button
     if (isInstalled) return null;
     return (
@@ -534,7 +552,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         disabled={isInstalling}
         title={`${label} (${devicePlatform === 'iphone' ? 'iPhone' : devicePlatform === 'android' ? 'Android' : 'iPhone & Android'})`}
         aria-label={label}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50/90 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 text-xs font-semibold transition-colors cursor-pointer ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50/90 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${className}`}
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
         <span className="hidden xl:inline">{label}</span>
@@ -546,34 +564,36 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     <>
       {buttonNode}
 
-      {installGuideOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-lg glass-modal rounded-3xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-gradient-to-r from-indigo-800 to-indigo-950 px-5 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+      <AnimatedOverlay
+        open={installGuideOpen}
+        onClose={closeInstallGuide}
+        zIndexClass="z-[70]"
+        backdropClassName="bg-slate-950/60 backdrop-blur-md"
+        panelClassName="w-full max-w-lg"
+        ariaLabel={t('nav.installApp')}
+      >
+        <div className="w-full glass-modal rounded-3xl overflow-hidden">
+            <div className="bg-gradient-to-r from-indigo-800 to-indigo-950 px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                   <Smartphone className="w-5 h-5 text-emerald-300" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold">{t('nav.installApp')}</h3>
-                  <p className="text-[11px] text-indigo-200">{detectedLabel}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold truncate">{t('nav.installApp')}</h3>
+                  <p className="text-[11px] text-indigo-200 truncate">{detectedLabel}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeInstallGuide}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
                 aria-label="Close install guide"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+            <div className="p-3.5 sm:p-5 space-y-4 max-h-[82vh] overflow-y-auto">
               <DeviceInstallGuideContent
                 activePlatform={selectedGuidePlatform}
                 onSelectPlatform={setSelectedGuidePlatform}
@@ -605,9 +625,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 </button>
               </div>
             </div>
-          </div>
         </div>
-      )}
+      </AnimatedOverlay>
     </>
   );
 };

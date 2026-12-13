@@ -225,6 +225,22 @@
   "chat_contacts": [],
   "chat_sessions": [
     {
+      "id": "csess_1797170633336_rjars3",
+      "visitor_name": "Guest Visitor",
+      "visitor_email": "",
+      "visitor_phone": "",
+      "visitor_status": "Student",
+      "user_id": "",
+      "user_role": "GUEST",
+      "academy_id": "",
+      "academy_name": "Academiq",
+      "opened_at": "2026-12-13T14:03:57.461Z",
+      "last_activity_at": "2026-12-13T14:04:00.706Z",
+      "info_submitted": false,
+      "reviewed": false,
+      "messages": []
+    },
+    {
       "id": "chk-1",
       "visitor_name": "Guest Visitor",
       "visitor_email": "",
@@ -305,5 +321,8 @@
   "study_exams": [],
   "study_tasks": [],
   "study_sessions": [],
-  "academic_archives": []
+  "academic_archives": [],
+  "login_activities": [],
+  "feedback_reports": [],
+  "password_updates": []
 }

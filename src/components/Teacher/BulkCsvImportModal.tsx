@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { Upload, FileSpreadsheet, Download, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { parseStudentCsv, downloadSafeCsv } from '../../utils/csvParser';
+import { AnimatedOverlay } from '../Common/AnimatedModal';
 
 interface BulkCsvImportModalProps {
+  open?: boolean;
   onClose: () => void;
   onImported: () => void;
 }
 
-export const BulkCsvImportModal: React.FC<BulkCsvImportModalProps> = ({ onClose, onImported }) => {
+export const BulkCsvImportModal: React.FC<BulkCsvImportModalProps> = ({ open = true, onClose, onImported }) => {
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [rawText, setRawText] = useState('');
   const [importing, setImporting] = useState(false);
@@ -105,8 +107,13 @@ export const BulkCsvImportModal: React.FC<BulkCsvImportModalProps> = ({ onClose,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl glass-modal rounded-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95">
+    <AnimatedOverlay
+      open={open}
+      onClose={onClose}
+      panelClassName="w-full max-w-3xl my-6"
+      ariaLabel="Bulk CSV Student Import"
+    >
+      <div className="w-full glass-modal rounded-2xl overflow-hidden">
         <div className="p-5 bg-gradient-to-r from-indigo-800 to-indigo-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-emerald-300" />
@@ -293,6 +300,6 @@ export const BulkCsvImportModal: React.FC<BulkCsvImportModalProps> = ({ onClose,
           )}
         </div>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

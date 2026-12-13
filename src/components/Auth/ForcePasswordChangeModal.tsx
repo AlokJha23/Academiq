@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Lock, ShieldCheck, AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AnimatedOverlay } from '../Common/AnimatedModal';
 
 interface ForcePasswordChangeModalProps {
+  open?: boolean;
   onClose?: () => void;
 }
 
-export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> = ({ onClose }) => {
+export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> = ({
+  open = true,
+  onClose,
+}) => {
   const { user, changePassword, role, setMustChangePassword } = useAuth();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -51,8 +56,14 @@ export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> =
   };
 
   return (
-    <div id="force-password-modal-backdrop" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4">
-      <div id="force-password-modal-card" className="w-full max-w-md glass-modal rounded-3xl overflow-hidden relative animate-in fade-in zoom-in-95 duration-150">
+    <AnimatedOverlay
+      open={open}
+      onClose={handleDismiss}
+      backdropClassName="bg-slate-950/60 backdrop-blur-md"
+      panelClassName="w-full max-w-md"
+      ariaLabel="Account security setup"
+    >
+      <div id="force-password-modal-card" className="w-full glass-modal rounded-3xl overflow-hidden relative">
         {/* Top Header with Close Button */}
         <div className="bg-gradient-to-r from-amber-600 to-orange-600 p-6 text-white text-center relative">
           <button
@@ -149,6 +160,6 @@ export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> =
           )}
         </div>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

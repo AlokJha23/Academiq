@@ -24,6 +24,7 @@ import {
   Camera,
 } from 'lucide-react';
 import { readImageFileAsDataUrl } from '../../utils/imageUpload';
+import { AnimatedOverlay, WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 export const FacultyCollaboration: React.FC = () => {
   const { teacher, refreshAuth } = useAuth();
@@ -320,12 +321,7 @@ export const FacultyCollaboration: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-12 text-center text-slate-500">
-        <div className="inline-block w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2" />
-        <p className="text-xs">Loading faculty workspace and collaboration hub...</p>
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading faculty workspace and collaboration hub..." />;
   }
 
   const isAcademyMode = data?.academy?.active_workspace_mode === 'academy';
@@ -797,167 +793,175 @@ export const FacultyCollaboration: React.FC = () => {
       </div>
 
       {/* Modal 1: Invite Colleague */}
-      {showInviteModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-bold text-slate-900 text-base">Invite Teacher / Colleague</h3>
-              </div>
-              <button
-                onClick={() => setShowInviteModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-semibold"
-              >
-                ✕
-              </button>
+      <AnimatedOverlay
+        open={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        panelClassName="w-full max-w-md"
+        ariaLabel="Invite Teacher or Colleague"
+      >
+        <div className="bg-white rounded-2xl w-full p-6 space-y-4 shadow-xl border border-slate-200">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-indigo-600" />
+              <h3 className="font-bold text-slate-900 text-base">Invite Teacher / Colleague</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowInviteModal(false)}
+              className="text-slate-400 hover:text-slate-600 text-sm font-semibold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Enter your colleague's email address. Once they log in or sign up with this email, they will automatically be linked to this academy with full collaborative access.
+          </p>
+
+          {inviteSuccess && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{inviteSuccess}</span>
+            </div>
+          )}
+
+          {inviteError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>{inviteError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleInviteSubmit} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Teacher Email Address *
+              </label>
+              <input
+                type="email"
+                required
+                placeholder="teacher@school.edu or gmail"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+              />
             </div>
 
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Enter your colleague's email address. Once they log in or sign up with this email, they will automatically be linked to this academy with full collaborative access.
-            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Teacher Full Name (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Dr. Sharma, Prof. Verma"
+                value={inviteName}
+                onChange={(e) => setInviteName(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+              />
+            </div>
 
-            {inviteSuccess && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{inviteSuccess}</span>
-              </div>
-            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Academy Role
+              </label>
+              <select
+                value={inviteRole}
+                onChange={(e: any) => setInviteRole(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+              >
+                <option value="teacher">Faculty Teacher (Can view/add students, marks, tests)</option>
+                <option value="admin">Co-Principal / Admin (Can manage staff & academy settings)</option>
+              </select>
+            </div>
 
-            {inviteError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>{inviteError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleInviteSubmit} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Teacher Email Address *
-                </label>
-                <input
-                  type="email"
-                  required
-                  placeholder="teacher@school.edu or gmail"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Teacher Full Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Dr. Sharma, Prof. Verma"
-                  value={inviteName}
-                  onChange={(e) => setInviteName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Academy Role
-                </label>
-                <select
-                  value={inviteRole}
-                  onChange={(e: any) => setInviteRole(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-                >
-                  <option value="teacher">Faculty Teacher (Can view/add students, marks, tests)</option>
-                  <option value="admin">Co-Principal / Admin (Can manage staff & academy settings)</option>
-                </select>
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowInviteModal(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                >
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  disabled={inviteLoading || !inviteEmail.trim()}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {inviteLoading ? 'Inviting...' : 'Send Invitation'}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(false)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={inviteLoading || !inviteEmail.trim()}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {inviteLoading ? 'Inviting...' : 'Send Invitation'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </AnimatedOverlay>
 
       {/* Modal 2: Join Another Academy */}
-      {showJoinModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-amber-600" />
-                <h3 className="font-bold text-slate-900 text-base">Join Existing Academy</h3>
-              </div>
-              <button
-                onClick={() => setShowJoinModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-semibold"
-              >
-                ✕
-              </button>
+      <AnimatedOverlay
+        open={showJoinModal}
+        onClose={() => setShowJoinModal(false)}
+        panelClassName="w-full max-w-md"
+        ariaLabel="Join Existing Academy"
+      >
+        <div className="bg-white rounded-2xl w-full p-6 space-y-4 shadow-xl border border-slate-200">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-amber-600" />
+              <h3 className="font-bold text-slate-900 text-base">Join Existing Academy</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowJoinModal(false)}
+              className="text-slate-400 hover:text-slate-600 text-sm font-semibold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="text-xs text-slate-500 leading-relaxed">
+            If another teacher or your institute head has created an academy, enter their 6-character Academy Code below to join their workspace immediately.
+          </p>
+
+          {joinError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>{joinError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleJoinSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Academy Code (6 Characters)
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={10}
+                placeholder="e.g. ACD892"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                className="w-full px-3 py-2 text-sm font-mono font-bold tracking-widest text-center uppercase border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+              />
             </div>
 
-            <p className="text-xs text-slate-500 leading-relaxed">
-              If another teacher or your institute head has created an academy, enter their 6-character Academy Code below to join their workspace immediately.
-            </p>
-
-            {joinError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>{joinError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleJoinSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Academy Code (6 Characters)
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={10}
-                  placeholder="e.g. ACD892"
-                  value={joinCodeInput}
-                  onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 text-sm font-mono font-bold tracking-widest text-center uppercase border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowJoinModal(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={joinLoading || !joinCodeInput.trim()}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {joinLoading ? 'Joining...' : 'Join Academy'}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowJoinModal(false)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={joinLoading || !joinCodeInput.trim()}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {joinLoading ? 'Joining...' : 'Join Academy'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

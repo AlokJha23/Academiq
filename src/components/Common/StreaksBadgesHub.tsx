@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AnimatedOverlay, WorkspaceSkeleton } from './AnimatedModal';
 
 interface StreaksBadgesHubProps {
   mode: 'teacher' | 'student';
@@ -274,11 +275,7 @@ export const StreaksBadgesHub: React.FC<StreaksBadgesHubProps> = ({ mode }) => {
   };
 
   if (loading && !data) {
-    return (
-      <div className="glass-card rounded-2xl p-8 text-center text-sm text-slate-600">
-        Loading streaks, badges, and class leaderboard...
-      </div>
-    );
+    return <WorkspaceSkeleton label="Loading streaks, badges, and class leaderboard..." />;
   }
 
   const activeClass = isTeacher
@@ -825,9 +822,13 @@ export const StreaksBadgesHub: React.FC<StreaksBadgesHubProps> = ({ mode }) => {
       )}
 
       {/* Teacher-Exclusive Class Badge Award Modal */}
-      {isTeacher && showAwardModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-card rounded-2xl w-full max-w-lg p-5 sm:p-6 border border-white/60 shadow-2xl space-y-4">
+      <AnimatedOverlay
+        open={isTeacher && showAwardModal}
+        onClose={() => setShowAwardModal(false)}
+        panelClassName="w-full max-w-lg"
+        ariaLabel="Award Class Badge"
+      >
+        <div className="glass-card rounded-2xl w-full p-5 sm:p-6 border border-white/60 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200/70 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">
@@ -951,8 +952,7 @@ export const StreaksBadgesHub: React.FC<StreaksBadgesHubProps> = ({ mode }) => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

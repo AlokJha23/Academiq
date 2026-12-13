@@ -31,6 +31,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
+import { useAnimatedPresence } from './AnimatedModal';
 
 interface SidebarProps {
   currentView?: string;
@@ -64,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { user, teacher, student, role, hasFeature } = useAuth();
   const { t, language } = usePreferences();
   const current = currentView || activeView || 'dashboard';
+  const backdropAnim = useAnimatedPresence(isOpen, 200);
 
   const handleSelect = (viewId: string) => {
     if (onNavigate) onNavigate(viewId);
@@ -136,18 +138,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       {/* Mobile Backdrop */}
-      {isOpen && (
+      {backdropAnim.mounted && (
         <div
           id="sidebar-backdrop"
+          data-anim-stage={backdropAnim.stage}
           onClick={onClose}
-          className="fixed inset-0 bg-slate-950/50 backdrop-blur-md z-40 lg:hidden"
+          className={`fixed inset-0 bg-slate-950/50 backdrop-blur-md z-40 lg:hidden ${
+            backdropAnim.stage === 'enter' ? 'anim-backdrop-enter' : 'anim-backdrop-exit'
+          }`}
         />
       )}
 
       {/* Sidebar container */}
       <aside
         id="app-sidebar"
-        className={`fixed lg:static top-0 lg:top-16 bottom-0 left-0 z-50 lg:z-20 w-72 lg:w-64 glass-dark text-slate-200 border-r border-white/10 flex flex-col justify-between transition-transform duration-200 ease-in-out shrink-0 ${
+        className={`fixed lg:static top-0 lg:top-16 bottom-0 left-0 z-50 lg:z-20 w-72 lg:w-64 glass-dark text-slate-200 border-r border-white/10 flex flex-col justify-between transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shrink-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >

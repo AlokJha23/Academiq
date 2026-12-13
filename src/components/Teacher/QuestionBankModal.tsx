@@ -14,6 +14,7 @@ import {
   Loader2,
   BookOpen,
 } from 'lucide-react';
+import { AnimatedOverlay, ListSkeleton } from '../Common/AnimatedModal';
 
 interface QuestionBankModalProps {
   isOpen: boolean;
@@ -109,8 +110,6 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
       setSelectedIds({});
     }
   }, [isOpen, loadBank]);
-
-  if (!isOpen) return null;
 
   const selectedList = items.filter((item) => selectedIds[item.id]);
 
@@ -222,8 +221,15 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4">
-      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      zIndexClass="z-[60]"
+      backdropClassName="bg-slate-900/75 backdrop-blur-xs"
+      panelClassName="w-full max-w-5xl"
+      ariaLabel="School Question Bank"
+    >
+      <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
@@ -344,10 +350,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               </div>
 
               {loading ? (
-                <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Loading Question Bank...</span>
-                </div>
+                <ListSkeleton rows={4} />
               ) : items.length === 0 ? (
                 <div className="py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
                   <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
@@ -711,6 +714,6 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

@@ -16,6 +16,7 @@ import {
   BookOpenCheck,
   AlertCircle,
 } from 'lucide-react';
+import { AnimatedOverlay, useAnimatedPresenceValue, WorkspaceSkeleton } from './AnimatedModal';
 
 interface ParentReportHubProps {
   mode: 'teacher' | 'student';
@@ -32,6 +33,7 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
 
   // Email Dispatch Modal (Teacher)
   const [emailModalStudent, setEmailModalStudent] = useState<any | null>(null);
+  const emailModalPresence = useAnimatedPresenceValue(emailModalStudent, 200);
   const [parentEmail, setParentEmail] = useState('');
   const [customNote, setCustomNote] = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -137,12 +139,7 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
   };
 
   if (loading) {
-    return (
-      <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-        <span>Generating weekly parent progress summaries...</span>
-      </div>
-    );
+    return <WorkspaceSkeleton label="Generating weekly parent progress summaries..." />;
   }
 
   if (error) {
@@ -412,16 +409,22 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
       )}
 
       {/* Email / Preview Dispatch Modal */}
-      {emailModalStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <AnimatedOverlay
+        open={Boolean(emailModalStudent)}
+        onClose={() => setEmailModalStudent(null)}
+        backdropClassName="bg-slate-900/75 backdrop-blur-xs"
+        panelClassName="w-full max-w-lg"
+        ariaLabel="Send Weekly Progress Summary"
+      >
+        {emailModalPresence.value && (
+          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Send Weekly Progress Summary — {emailModalStudent.student_name}
+                  Send Weekly Progress Summary — {emailModalPresence.value.student_name}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Parent: {emailModalStudent.parent_name} ({emailModalStudent.parent_phone || 'No phone'})
+                  Parent: {emailModalPresence.value.parent_name} ({emailModalPresence.value.parent_phone || 'No phone'})
                 </p>
               </div>
               <button
@@ -515,8 +518,8 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
     </div>
   );
 };

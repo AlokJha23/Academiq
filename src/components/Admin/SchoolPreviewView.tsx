@@ -22,6 +22,7 @@ import {
   Users,
 } from 'lucide-react';
 import { SCHOOL_FEATURES_CATALOG, SchoolFeatureKey } from '../../utils/featureFlags';
+import { WorkspaceSkeleton } from '../Common/AnimatedModal';
 
 type PreviewTab = 'overview' | 'people' | 'attendance' | 'academics' | 'notices';
 
@@ -86,19 +87,18 @@ export const SchoolPreviewView: React.FC<SchoolPreviewViewProps> = ({
 
   if (loading || !data) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-        <Eye className="w-8 h-8 text-indigo-600 mx-auto animate-pulse" />
-        <p className="text-sm font-semibold text-slate-700">
-          Loading Read-Only School Preview...
-        </p>
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Admin Console
-        </button>
+      <div className="space-y-4">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to Admin Console
+          </button>
+        </div>
+        <WorkspaceSkeleton label="Loading Read-Only School Preview..." />
       </div>
     );
   }

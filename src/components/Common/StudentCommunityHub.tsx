@@ -41,6 +41,7 @@ import {
   readCommunityAttachmentFile,
 } from '../../utils/communityMedia';
 import { sanitizeHref } from '../../utils/urlValidation';
+import { AnimatedOverlay, ListSkeleton, useAnimatedPresenceValue } from './AnimatedModal';
 
 interface StudentCommunityHubProps {
   mode: 'student' | 'teacher' | 'admin';
@@ -169,6 +170,8 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
   // Preview modals
   const [previewImage, setPreviewImage] = useState<CommunityAttachment | null>(null);
   const [previewPdf, setPreviewPdf] = useState<CommunityAttachment | null>(null);
+  const previewImagePresence = useAnimatedPresenceValue(previewImage?.dataUrl ? previewImage : null, 200);
+  const previewPdfPresence = useAnimatedPresenceValue(previewPdf?.dataUrl ? previewPdf : null, 200);
 
   const showToastMsg = (msg: string) => {
     setToast(msg);
@@ -1212,8 +1215,8 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
 
       {/* Posts Feed or Chat View */}
       {loading ? (
-        <div className="glass-card rounded-2xl p-10 text-center text-xs text-slate-500">
-          Loading class discussions...
+        <div className="glass-card rounded-2xl p-4 border border-white/55">
+          <ListSkeleton rows={4} />
         </div>
       ) : filteredPosts.length === 0 ? (
         <div className="glass-card rounded-2xl p-10 text-center space-y-2 border border-white/55">
@@ -1260,12 +1263,17 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       )}
 
       {/* Detailed Post / Poll Modal */}
-      {showComposer && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
-          <form
-            onSubmit={handlePublishPost}
-            className="glass-card rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 border border-white/60 space-y-4 shadow-2xl"
-          >
+      <AnimatedOverlay
+        open={showComposer}
+        onClose={() => setShowComposer(false)}
+        backdropClassName="bg-black/55 backdrop-blur-sm"
+        panelClassName="w-full max-w-xl"
+        ariaLabel="Create Study Post or Poll"
+      >
+        <form
+          onSubmit={handlePublishPost}
+          className="glass-card rounded-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-white/60 space-y-4 shadow-2xl"
+        >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold text-slate-900">Create Study Post or Poll</h2>
               <button type="button" onClick={() => setShowComposer(false)} className="p-1">
@@ -1488,64 +1496,80 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </AnimatedOverlay>
 
       {/* Photo Lightbox */}
-      {previewImage?.dataUrl && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
-          onClick={() => setPreviewImage(null)}
-        >
-          <button
-            type="button"
-            onClick={() => setPreviewImage(null)}
-            className="self-end p-2 rounded-xl bg-white/15 text-white mb-2"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={previewImage.dataUrl}
-            alt={previewImage.name}
-            className="max-h-[80vh] max-w-full rounded-xl object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-          <p className="text-white/80 text-xs mt-2">{previewImage.name}</p>
-        </div>
-      )}
+      <AnimatedOverlay
+        open={Boolean(previewImage?.dataUrl)}
+        onClose={() => setPreviewImage(null)}
+        backdropClassName="bg-black/90 backdrop-blur-md"
+        panelClassName="w-full max-w-4xl flex flex-col items-center"
+        ariaLabel="Photo Preview"
+      >
+        {previewImagePresence.value && (
+          <div className="flex flex-col items-center w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewImage(null)}
+              className="self-end p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white mb-2 cursor-pointer"
+              aria-label="Close photo preview"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={previewImagePresence.value.dataUrl}
+              alt={previewImagePresence.value.name}
+              className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl"
+            />
+            <p className="text-white/80 text-xs mt-2">{previewImagePresence.value.name}</p>
+          </div>
+        )}
+      </AnimatedOverlay>
 
       {/* PDF Reader */}
-      {previewPdf?.dataUrl && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-          onClick={() => setPreviewPdf(null)}
-        >
+      <AnimatedOverlay
+        open={Boolean(previewPdf?.dataUrl)}
+        onClose={() => setPreviewPdf(null)}
+        backdropClassName="bg-black/80 backdrop-blur-sm"
+        panelClassName="w-full max-w-4xl"
+        ariaLabel="PDF Document Reader"
+      >
+        {previewPdfPresence.value && (
           <div
-            className="bg-white rounded-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden"
+            className="bg-white rounded-2xl w-full h-[85vh] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 border-b flex items-center justify-between text-xs font-bold">
               <span className="truncate flex items-center gap-2">
                 <Eye className="w-4 h-4 text-rose-600" />
-                {previewPdf.name}
+                {previewPdfPresence.value.name}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => downloadCommunityAttachment(previewPdf)}
-                  className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200"
+                  onClick={() => downloadCommunityAttachment(previewPdfPresence.value!)}
+                  className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 cursor-pointer"
                 >
                   Download
                 </button>
-                <button type="button" onClick={() => setPreviewPdf(null)} className="p-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewPdf(null)}
+                  className="p-1 cursor-pointer"
+                  aria-label="Close PDF reader"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <iframe title={previewPdf.name} src={previewPdf.dataUrl} className="w-full flex-1 border-0" />
+            <iframe
+              title={previewPdfPresence.value.name}
+              src={previewPdfPresence.value.dataUrl}
+              className="w-full flex-1 border-0"
+            />
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedOverlay>
     </div>
   );
 };

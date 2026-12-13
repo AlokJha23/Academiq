@@ -3,6 +3,7 @@ import { api } from '../../services/api';
 import { ClassGroup } from '../../types';
 import { Layers, Plus, Trash2, Edit2, Users, BookOpen, X, Check, Sparkles, GraduationCap } from 'lucide-react';
 import { ALL_CLASSES, STANDARD_SECTIONS } from '../../constants/academic';
+import { AnimatedOverlay } from '../Common/AnimatedModal';
 
 interface ClassManagementProps {
   onNavigate?: (view: string) => void;
@@ -126,7 +127,32 @@ export const ClassManagement: React.FC<ClassManagementProps> = ({ onNavigate }) 
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-xs text-slate-400">Loading classrooms...</div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              style={{ '--stagger-i': i } as React.CSSProperties}
+              className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 stagger-item"
+            >
+              <div className="flex items-start justify-between">
+                <div className="w-10 h-10 rounded-xl skeleton-shimmer" />
+                <div className="flex gap-1.5">
+                  <div className="w-6 h-6 rounded-lg skeleton-shimmer" />
+                  <div className="w-6 h-6 rounded-lg skeleton-shimmer" />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-4 w-24 rounded skeleton-shimmer" />
+                <div className="h-3 w-16 rounded skeleton-shimmer" />
+              </div>
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="h-3 w-full rounded skeleton-shimmer" />
+                <div className="h-3 w-4/5 rounded skeleton-shimmer" />
+                <div className="h-3 w-3/5 rounded skeleton-shimmer" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : classes.length === 0 ? (
         <div className="p-12 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
@@ -202,118 +228,121 @@ export const ClassManagement: React.FC<ClassManagementProps> = ({ onNavigate }) 
       )}
 
       {/* Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="p-5 bg-indigo-900 text-white flex items-center justify-between">
-              <h3 className="text-base font-bold">
-                {editingClass ? 'Edit Class Configuration' : 'Create Class (1st - 12th)'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded text-indigo-300 hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <AnimatedOverlay
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        panelClassName="w-full max-w-md"
+        ariaLabel={editingClass ? 'Edit Class Configuration' : 'Create Class'}
+      >
+        <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="p-5 bg-indigo-900 text-white flex items-center justify-between">
+            <h3 className="text-base font-bold">
+              {editingClass ? 'Edit Class Configuration' : 'Create Class (1st - 12th)'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="p-1 rounded text-indigo-300 hover:text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Select Class *
-                  </label>
-                  <select
-                    id="class-name-select"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-800"
-                  >
-                    {ALL_CLASSES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Section *
-                  </label>
-                  <input
-                    id="class-section-input"
-                    type="text"
-                    required
-                    value={section}
-                    onChange={(e) => setSection(e.target.value)}
-                    placeholder="e.g. Section A, Section B"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
-                  <input
-                    id="class-subject-input"
-                    type="text"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    placeholder="e.g. All Subjects, Science"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Batch</label>
-                  <input
-                    id="class-batch-input"
-                    type="text"
-                    value={batch}
-                    onChange={(e) => setBatch(e.target.value)}
-                    placeholder="e.g. Regular Batch"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
+          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Select Class *
+                </label>
+                <select
+                  id="class-name-select"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-800"
+                >
+                  {ALL_CLASSES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Description / Notes (Optional)
+                  Section *
                 </label>
-                <textarea
-                  id="class-desc-input"
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional classroom description"
+                <input
+                  id="class-section-input"
+                  type="text"
+                  required
+                  value={section}
+                  onChange={(e) => setSection(e.target.value)}
+                  placeholder="e.g. Section A, Section B"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+                <input
+                  id="class-subject-input"
+                  type="text"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g. All Subjects, Science"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  id="submit-class-form-btn"
-                  type="submit"
-                  className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs cursor-pointer"
-                >
-                  {editingClass ? 'Update Class' : 'Create Class'}
-                </button>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Batch</label>
+                <input
+                  id="class-batch-input"
+                  type="text"
+                  value={batch}
+                  onChange={(e) => setBatch(e.target.value)}
+                  placeholder="e.g. Regular Batch"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
+                />
               </div>
-            </form>
-          </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Description / Notes (Optional)
+              </label>
+              <textarea
+                id="class-desc-input"
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Optional classroom description"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                id="submit-class-form-btn"
+                type="submit"
+                className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs cursor-pointer"
+              >
+                {editingClass ? 'Update Class' : 'Create Class'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

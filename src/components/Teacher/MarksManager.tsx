@@ -4,6 +4,7 @@ import { AcademicMarkEntry, StudentProfile } from '../../types';
 import { COMMON_SUBJECTS } from '../../constants/academic';
 import { Award, Plus, Search, Download, X } from 'lucide-react';
 import { exportToCSV } from '../../utils/pdfExport';
+import { AnimatedOverlay } from '../Common/AnimatedModal';
 
 export const MarksManager: React.FC = () => {
   const [marks, setMarks] = useState<AcademicMarkEntry[]>([]);
@@ -217,11 +218,15 @@ export const MarksManager: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    Loading academic records...
-                  </td>
-                </tr>
+                Array.from({ length: 4 }).map((_, rowIdx) => (
+                  <tr key={rowIdx} aria-busy="true">
+                    {Array.from({ length: 7 }).map((__, colIdx) => (
+                      <td key={colIdx} className="py-3.5 px-4">
+                        <div className="h-3.5 rounded-md skeleton-shimmer" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
               ) : filteredMarks.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
@@ -253,124 +258,127 @@ export const MarksManager: React.FC = () => {
       </div>
 
       {/* Record Marks Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="p-5 bg-emerald-900 text-white flex items-center justify-between">
-              <h3 className="text-base font-bold">Record Student Exam Marks</h3>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="p-1 rounded text-emerald-200 hover:text-white"
+      <AnimatedOverlay
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        panelClassName="w-full max-w-md"
+        ariaLabel="Record Student Exam Marks"
+      >
+        <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="p-5 bg-emerald-900 text-white flex items-center justify-between">
+            <h3 className="text-base font-bold">Record Student Exam Marks</h3>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(false)}
+              className="p-1 rounded text-emerald-200 hover:text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Select Student *
+              </label>
+              <select
+                required
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
               >
-                <X className="w-5 h-5" />
-              </button>
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.student_id}) - {s.class_name}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Select Student *
+                  Exam Name *
                 </label>
-                <select
-                  required
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
-                >
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.student_id}) - {s.class_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Exam Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={examName}
-                    onChange={(e) => setExamName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Subject *</label>
-                  <input
-                    type="text"
-                    required
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Marks Obtained *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    value={marksObtained}
-                    onChange={(e) => setMarksObtained(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Marks *</label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    value={maxMarks}
-                    onChange={(e) => setMaxMarks(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
                 <input
                   type="text"
-                  value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="e.g. Excellent grasp of numericals"
+                  required
+                  value={examName}
+                  onChange={(e) => setExamName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold"
-                >
-                  {submitting ? 'Saving...' : 'Save Marks'}
-                </button>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Subject *</label>
+                <input
+                  type="text"
+                  required
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                />
               </div>
-            </form>
-          </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Marks Obtained *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={marksObtained}
+                  onChange={(e) => setMarksObtained(Number(e.target.value))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Max Marks *</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={maxMarks}
+                  onChange={(e) => setMaxMarks(Number(e.target.value))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
+              <input
+                type="text"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="e.g. Excellent grasp of numericals"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {submitting ? 'Saving...' : 'Save Marks'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

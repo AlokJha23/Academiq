@@ -22,8 +22,8 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ requestedPath, onGoH
         <div className="glass-orb-delayed bottom-0 -right-24 w-96 h-96 rounded-full bg-emerald-400/20 blur-3xl" />
       </div>
 
-      <main className="relative z-10 max-w-lg w-full glass-dark-card rounded-3xl p-8 sm:p-10 text-center space-y-6 border border-white/20 shadow-2xl">
-        <div className="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center">
+      <main className="relative z-10 max-w-lg w-full glass-dark-card rounded-3xl p-8 sm:p-10 text-center space-y-6 border border-white/20 shadow-2xl anim-modal-enter">
+        <div className="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center soft-float">
           <Compass className="w-8 h-8 text-amber-200" aria-hidden="true" />
         </div>
 

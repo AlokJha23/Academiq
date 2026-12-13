@@ -14,6 +14,7 @@ import {
 import { UserFeedbackItem } from '../../types';
 import { api } from '../../services/api';
 import { usePreferences } from '../../context/PreferencesContext';
+import { AnimatedOverlay } from './AnimatedModal';
 
 interface FeedbackModalProps {
   open: boolean;
@@ -52,8 +53,6 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
       void loadMyFeedback();
     }
   }, [open]);
-
-  if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,12 +100,15 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4"
-      role="dialog"
-      aria-modal="true"
+    <AnimatedOverlay
+      open={open}
+      onClose={onClose}
+      zIndexClass="z-[65]"
+      backdropClassName="bg-slate-950/65 backdrop-blur-md"
+      panelClassName="w-full max-w-lg"
+      ariaLabel={t('fb.title')}
     >
-      <div className="w-full max-w-lg max-h-[90vh] flex flex-col glass-modal rounded-3xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-h-[90vh] flex flex-col glass-modal rounded-3xl overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-700 to-emerald-950 px-5 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -286,6 +288,6 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

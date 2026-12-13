@@ -231,11 +231,16 @@ export const StudentMarks: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
-                    Loading academic records...
-                  </td>
-                </tr>
+                [0, 1, 2, 3].map((r) => (
+                  <tr key={r}>
+                    <td className="py-3.5 px-4"><div className="h-3.5 w-28 rounded skeleton-shimmer" /></td>
+                    <td className="py-3.5 px-4"><div className="h-3.5 w-20 rounded skeleton-shimmer" /></td>
+                    <td className="py-3.5 px-4"><div className="h-3.5 w-14 rounded skeleton-shimmer" /></td>
+                    <td className="py-3.5 px-4"><div className="h-3.5 w-12 rounded skeleton-shimmer" /></td>
+                    <td className="py-3.5 px-4"><div className="h-4 w-8 rounded skeleton-shimmer" /></td>
+                    <td className="py-3.5 px-4"><div className="h-3.5 w-24 rounded skeleton-shimmer" /></td>
+                  </tr>
+                ))
               ) : displayedMarks.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-slate-400">

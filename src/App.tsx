@@ -15,6 +15,7 @@ import { NotFoundPage } from './components/Common/NotFoundPage';
 import { LegalHelpModal, LegalHelpTab } from './components/Common/LegalHelpModal';
 import { FeedbackModal } from './components/Common/FeedbackModal';
 import { OnboardingTourModal } from './components/Common/OnboardingTourModal';
+import { WorkspaceSkeleton } from './components/Common/AnimatedModal';
 import { isViewAllowedForRole, isSuperAdminUser } from './utils/rbac';
 import {
   getRouteSeoMetadata,
@@ -123,9 +124,7 @@ const StudentProfile = lazy(() =>
 );
 
 const ViewLoadingFallback: React.FC = () => (
-  <div className="glass-card rounded-2xl p-8 text-center text-sm font-medium text-slate-600">
-    Loading workspace module...
-  </div>
+  <WorkspaceSkeleton label="Loading workspace module..." />
 );
 
 function isKnownAppPath(pathname: string): boolean {
@@ -316,8 +315,8 @@ const AppContent: React.FC = () => {
 
         <div className="w-full" />
 
-        <div className="relative z-10 glass-dark-card rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 animate-in fade-in zoom-in-95 duration-300">
-          <div className="relative">
+        <div className="relative z-10 glass-dark-card rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 anim-modal-enter">
+          <div className="relative soft-float">
             <img
               src="/logo.png"
               alt="Academiq Logo"
@@ -336,8 +335,8 @@ const AppContent: React.FC = () => {
           </div>
 
           <div className="w-full max-w-xs py-1">
-            <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-indigo-300 via-amber-200 to-emerald-300 rounded-full animate-pulse w-3/4 mx-auto" />
+            <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden relative">
+              <div className="h-full w-1/2 bg-gradient-to-r from-indigo-300 via-amber-200 to-emerald-300 rounded-full loading-bar-sweep" />
             </div>
           </div>
 
@@ -387,7 +386,7 @@ const AppContent: React.FC = () => {
     user.role?.toLowerCase() === 'student';
 
   return (
-    <div className="academiq-glass-shell min-h-screen relative flex flex-col antialiased text-slate-900 overflow-x-hidden selection:bg-indigo-500 selection:text-white">
+    <div className="academiq-glass-shell min-h-screen relative flex flex-col antialiased text-slate-900 overflow-x-clip selection:bg-indigo-500 selection:text-white">
       {/* Atmospheric Fixed Glassmorphism Backdrop & Glowing Orbs */}
       <div className="fixed inset-0 -z-10 glass-ambient-canvas pointer-events-none overflow-hidden">
         <div className="glass-orb absolute -top-32 -left-24 w-[440px] h-[440px] rounded-full bg-rose-300/24 blur-3xl" />
@@ -395,10 +394,11 @@ const AppContent: React.FC = () => {
         <div className="glass-orb absolute -bottom-32 left-1/3 w-[460px] h-[460px] rounded-full bg-emerald-300/20 blur-3xl" />
       </div>
 
-      {/* Optional Forced Password Change Modal */}
-      {mustChangePassword && (
-        <ForcePasswordChangeModal onClose={() => setMustChangePassword(false)} />
-      )}
+      {/* Optional Forced Password Change Modal (kept mounted for smooth exit) */}
+      <ForcePasswordChangeModal
+        open={mustChangePassword}
+        onClose={() => setMustChangePassword(false)}
+      />
 
       {/* Top Global Navbar */}
       <Navbar
@@ -429,8 +429,12 @@ const AppContent: React.FC = () => {
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl mx-auto w-full min-w-0">
           <Suspense fallback={<ViewLoadingFallback />}>
+            <div
+              key={`${isTeacher ? 'teacher' : isStudent ? 'student' : 'user'}-${currentView}-${initialDetailId || ''}`}
+              className="page-transition-enter"
+            >
             {isTeacher && (
               <>
                 {currentView === 'dashboard' && <TeacherDashboard onNavigate={handleNavigate} />}
@@ -531,6 +535,7 @@ const AppContent: React.FC = () => {
                 )}
               </>
             )}
+            </div>
           </Suspense>
 
           {/* Compact Legal, Feedback, Tour & Quick Preferences Footer */}
@@ -603,24 +608,20 @@ const AppContent: React.FC = () => {
       />
 
       {/* Global Search Dialog Modal */}
-      {isSearchOpen && (
-        <GlobalSearchModal
-          isOpen={isSearchOpen}
-          onClose={() => setIsSearchOpen(false)}
-          onNavigate={handleNavigate}
-        />
-      )}
+      <GlobalSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onNavigate={handleNavigate}
+      />
 
       {/* Notification Drawer Modal */}
-      {isNotificationsOpen && (
-        <NotificationDrawer
-          isOpen={isNotificationsOpen}
-          onClose={() => setIsNotificationsOpen(false)}
-          onNavigate={handleNavigate}
-        />
-      )}
+      <NotificationDrawer
+        isOpen={isNotificationsOpen}
+        onClose={() => setIsNotificationsOpen(false)}
+        onNavigate={handleNavigate}
+      />
       <NetworkStatusIndicator />
-      <SupportChatWidget />
+      <SupportChatWidget hasBottomNav />
       <CookieConsentBanner hasBottomNav />
 
       <LegalHelpModal

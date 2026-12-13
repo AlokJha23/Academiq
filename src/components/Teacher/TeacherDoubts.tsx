@@ -20,6 +20,7 @@ import {
   CheckSquare,
   Sparkles,
 } from 'lucide-react';
+import { ListSkeleton } from '../Common/AnimatedModal';
 
 const SUBJECTS = ['All', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'English', 'Computer Science'];
 
@@ -255,7 +256,7 @@ export const TeacherDoubts: React.FC<TeacherDoubtsProps> = ({ initialDetailDoubt
 
           {/* Doubt Cards */}
           {loading ? (
-            <div className="py-12 text-center text-slate-400 text-xs">Loading doubts...</div>
+            <ListSkeleton rows={4} />
           ) : filteredDoubts.length === 0 ? (
             <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-2">
               <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
@@ -343,7 +344,7 @@ export const TeacherDoubts: React.FC<TeacherDoubtsProps> = ({ initialDetailDoubt
 
         {/* Right Column: Solution & Thread Workspace */}
         {activeDoubt && (
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col max-h-[85vh] overflow-hidden">
+          <div key={activeDoubt.id} className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col max-h-[85vh] overflow-hidden tab-transition-enter">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-start justify-between gap-4 shrink-0">
               <div>
