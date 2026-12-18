@@ -107,6 +107,109 @@
   }
 }
 
+/* 1. Splash Screen Entrance & Exit */
+@keyframes splashCardEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.92);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes splashExitFade {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05);
+    filter: blur(10px);
+  }
+}
+
+@keyframes splashHaloPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.12);
+  }
+}
+
+/* 2. Onboarding Directional Slides */
+@keyframes slideStepNext {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes slideStepPrev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 3. Navigation Page Change + Route Progress Sweep */
+@keyframes pageViewEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes navProgressSweep {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(-100%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0%, 0, 0) scaleX(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0) scaleX(0.35);
+  }
+}
+
+/* 4. Tab Panel Smooth Transition */
+@keyframes tabPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 5. Backdrops & Drawers */
 @keyframes backdropEnter {
   from {
     opacity: 0;
@@ -125,36 +228,16 @@
   }
 }
 
-@keyframes modalPanelEnter {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.95);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes modalPanelExit {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.96);
-  }
-}
-
 @keyframes drawerTopRightEnter {
   0% {
     opacity: 0;
-    transform: translate3d(8px, -10px, 0) scale(0.94);
+    transform: translate3d(12px, -12px, 0) scale(0.93);
+    filter: blur(4px);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
   }
 }
 
@@ -165,14 +248,40 @@
   }
   100% {
     opacity: 0;
-    transform: translate3d(8px, -8px, 0) scale(0.95);
+    transform: translate3d(10px, -10px, 0) scale(0.94);
   }
 }
 
+/* 7. Modals */
+@keyframes modalPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.94);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes modalPanelExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+}
+
+/* 8. Bottom Sheets (Authentic bottom-to-top slide + gentle spring settle) */
 @keyframes drawerBottomEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 20px, 0) scale(0.97);
+    transform: translate3d(0, 28px, 0) scale(0.96);
   }
   100% {
     opacity: 1;
@@ -187,14 +296,118 @@
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.97);
+    transform: translate3d(0, 22px, 0) scale(0.97);
   }
 }
 
+@keyframes sheetSlideUpEnter {
+  0% {
+    opacity: 0.4;
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetSlideDownExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+/* 9. List Items & Stagger Reveal */
+@keyframes staggerItemEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 12. Skeleton Shimmer & Content Reveal */
+@keyframes skeletonShimmerSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes contentRevealEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes loadingBarSweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  50% {
+    transform: translate3d(25%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
+  }
+}
+
+/* 13. Notifications & Toast Snackbars */
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, -8px, 0) scale(0.92);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes toastSlideOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(32px, -4px, 0) scale(0.92);
+  }
+}
+
+@keyframes toastTimerShrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 15. FAB & Chat Pop */
 @keyframes chatPopEnter {
   0% {
     opacity: 0;
-    transform: translate3d(14px, 4px, 0) scale(0.94);
+    transform: translate3d(14px, 4px, 0) scale(0.92);
   }
   100% {
     opacity: 1;
@@ -209,61 +422,18 @@
   }
   100% {
     opacity: 0;
-    transform: translate3d(12px, 4px, 0) scale(0.94);
+    transform: translate3d(12px, 4px, 0) scale(0.93);
   }
 }
 
-@keyframes pageViewEnter {
+@keyframes fabSpeedDialEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.992);
+    transform: translate3d(0, 14px, 0) scale(0.75);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes tabPanelEnter {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes staggerItemEnter {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes skeletonShimmerSweep {
-  0% {
-    transform: translate3d(-100%, 0, 0);
-  }
-  100% {
-    transform: translate3d(100%, 0, 0);
-  }
-}
-
-@keyframes loadingBarSweep {
-  0% {
-    transform: translate3d(-110%, 0, 0);
-  }
-  50% {
-    transform: translate3d(25%, 0, 0);
-  }
-  100% {
-    transform: translate3d(140%, 0, 0);
   }
 }
 
@@ -294,7 +464,7 @@
   --tw-enter-scale: 1;
   --tw-enter-translate-x: 0px;
   --tw-enter-translate-y: 0px;
-  animation: enterUtility 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: enterUtility 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .fade-in {
@@ -325,19 +495,49 @@
   --tw-enter-translate-x: 14px;
 }
 
-/* Semantic Entrance & Exit Animation Classes */
+/* Semantic Entrance & Exit Transition Classes */
+.splash-card-enter {
+  animation: splashCardEnter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.splash-overlay-exit {
+  animation: splashExitFade 340ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+}
+
+.splash-halo {
+  animation: splashHaloPulse 2.4s ease-in-out infinite;
+}
+
+.slide-step-next {
+  animation: slideStepNext 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.slide-step-prev {
+  animation: slideStepPrev 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.nav-progress-sweep {
+  animation: navProgressSweep 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: left center;
+}
+
 .anim-backdrop-enter {
-  animation: backdropEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: backdropEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-backdrop-exit {
-  animation: backdropExit 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: backdropExit 200ms cubic-bezier(0.4, 0, 1, 1) both;
   pointer-events: none;
 }
 
 .anim-modal-enter {
-  animation: modalPanelEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+  animation: modalPanelEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
 }
 
 .anim-modal-exit {
@@ -348,8 +548,8 @@
 
 .anim-drawer-topright-enter {
   transform-origin: top right;
-  animation: drawerTopRightEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+  animation: drawerTopRightEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
 }
 
 .anim-drawer-topright-exit {
@@ -360,21 +560,34 @@
 }
 
 .anim-drawer-bottom-enter {
-  transform-origin: bottom right;
-  animation: drawerBottomEnter 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: bottom center;
+  animation: drawerBottomEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .anim-drawer-bottom-exit {
-  transform-origin: bottom right;
+  transform-origin: bottom center;
   animation: drawerBottomExit 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.anim-sheet-enter {
+  transform-origin: bottom center;
+  animation: sheetSlideUpEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-sheet-exit {
+  transform-origin: bottom center;
+  animation: sheetSlideDownExit 220ms cubic-bezier(0.4, 0, 1, 1) both;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
 .anim-chat-pop-enter {
   transform-origin: right center;
-  animation: chatPopEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: chatPopEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-chat-pop-exit {
@@ -383,17 +596,225 @@
   pointer-events: none;
 }
 
+.anim-toast-enter {
+  animation: toastSlideIn 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.anim-toast-exit {
+  animation: toastSlideOut 210ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.toast-timer-bar {
+  transform-origin: left center;
+  animation: toastTimerShrink var(--toast-duration, 4200ms) linear forwards;
+}
+
+.anim-fab-item {
+  animation: fabSpeedDialEnter 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 45ms);
+}
+
 .page-transition-enter {
-  animation: pageViewEnter 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: pageViewEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform, opacity, filter;
 }
 
 .tab-transition-enter {
-  animation: tabPanelEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: tabPanelEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.content-reveal {
+  animation: contentRevealEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
 }
 
 .stagger-item {
-  animation: staggerItemEnter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--stagger-i, 0) * 35ms);
+  animation: staggerItemEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--stagger-i, 0), 10) * 32ms);
+}
+
+/* 6. Smooth CSS Grid Accordion Expand/Collapse for Cards & Details */
+.glass-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.glass-accordion[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.glass-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* 9. Interactive List Row Micro-Slide */
+.list-row-interactive {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.list-row-interactive:hover {
+  transform: translate3d(3px, 0, 0);
+}
+
+/* 14. Expandable Searchbar Fluid Transition */
+.glass-search-expand {
+  transition:
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    background-color 220ms ease,
+    border-color 220ms ease;
+}
+
+.glass-search-expand:focus-within {
+  box-shadow:
+    0 10px 26px -10px rgba(114, 43, 78, 0.25),
+    0 0 0 3px rgba(142, 56, 98, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  border-color: rgba(142, 56, 98, 0.48);
+  background-color: rgba(255, 255, 255, 0.78);
+}
+
+/* 11. Animated Liquid Glass Switch & Checkboxes */
+.glass-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 42px;
+  height: 24px;
+  border-radius: 9999px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background-color: rgba(148, 163, 184, 0.36);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.12);
+  transition:
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 240ms ease;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.glass-switch[aria-checked="true"],
+.glass-switch[data-checked="true"] {
+  background-color: rgba(26, 87, 69, 0.86);
+  border-color: rgba(135, 200, 176, 0.75);
+  box-shadow:
+    0 4px 12px -4px rgba(26, 87, 69, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.glass-switch-knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #ffffff 0%, #f1eff5 100%);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  transform: translate3d(0, 0, 0);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.glass-switch[aria-checked="true"] .glass-switch-knob,
+.glass-switch[data-checked="true"] .glass-switch-knob {
+  transform: translate3d(18px, 0, 0);
+}
+
+.academiq-glass-shell input[type="checkbox"]:not(.no-glass) {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(114, 43, 78, 0.35);
+  background-color: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 200ms ease;
+}
+
+.academiq-glass-shell input[type="checkbox"]:not(.no-glass)::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  transform: scale(0) rotate(-14deg);
+  transition: transform 210ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  background-color: #ffffff;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.academiq-glass-shell input[type="checkbox"]:not(.no-glass):checked {
+  background-color: #722b4e;
+  border-color: #8e3862;
+  transform: scale(1.04);
+  box-shadow: 0 4px 10px -3px rgba(114, 43, 78, 0.42);
+}
+
+.academiq-glass-shell input[type="checkbox"]:not(.no-glass):checked::before {
+  transform: scale(1) rotate(0deg);
+}
+
+.academiq-glass-shell input[type="checkbox"]:not(.no-glass):active {
+  transform: scale(0.9);
+}
+
+.academiq-glass-shell input[type="radio"]:not(.no-glass) {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(114, 43, 78, 0.38);
+  background-color: rgba(255, 255, 255, 0.72);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    border-color 200ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 200ms ease;
+}
+
+.academiq-glass-shell input[type="radio"]:not(.no-glass)::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #722b4e;
+  transform: scale(0);
+  transition: transform 210ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.academiq-glass-shell input[type="radio"]:not(.no-glass):checked {
+  border-color: #722b4e;
+  box-shadow: 0 0 0 3px rgba(114, 43, 78, 0.14);
+}
+
+.academiq-glass-shell input[type="radio"]:not(.no-glass):checked::before {
+  transform: scale(1);
 }
 
 .soft-float {
@@ -410,9 +831,9 @@
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
-  background-color: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background-color: rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 
 .skeleton-shimmer::after {
@@ -422,24 +843,60 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0.82) 48%,
+    rgba(236, 169, 198, 0.24) 62%,
     transparent 100%
   );
-  animation: skeletonShimmerSweep 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: skeletonShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
-/* Tactile Liquid Glass button & interactive control micro-interactions */
+/* 10. Tactile Liquid Glass Button & Control Feedback */
 button:not(:disabled),
-[role="button"]:not([aria-disabled="true"]) {
+[role="button"]:not([aria-disabled="true"]),
+a.glass-pill,
+a.glass-jewel-indigo,
+a.glass-jewel-emerald {
+  position: relative;
   transition-property: transform, opacity, background-color, border-color, color, box-shadow;
-  transition-duration: 170ms;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active {
-  transform: scale(0.975);
+  transform: scale(0.962);
+}
+
+.glass-jewel-indigo:not(:disabled),
+.glass-jewel-emerald:not(:disabled) {
+  overflow: hidden;
+}
+
+.glass-jewel-indigo:not(:disabled)::after,
+.glass-jewel-emerald:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.26) 48%,
+    transparent 76%
+  );
+  transform: translate3d(-115%, 0, 0);
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.glass-jewel-indigo:not(:disabled):hover,
+.glass-jewel-emerald:not(:disabled):hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.glass-jewel-indigo:not(:disabled):hover::after,
+.glass-jewel-emerald:not(:disabled):hover::after {
+  transform: translate3d(115%, 0, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -455,6 +912,7 @@ button:not(:disabled):active,
   .glass-orb,
   .glass-orb-delayed,
   .soft-float,
+  .splash-halo,
   .loading-bar-sweep,
   .skeleton-shimmer::after {
     animation: none !important;

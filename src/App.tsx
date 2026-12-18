@@ -16,6 +16,8 @@ import { LegalHelpModal, LegalHelpTab } from './components/Common/LegalHelpModal
 import { FeedbackModal } from './components/Common/FeedbackModal';
 import { OnboardingTourModal } from './components/Common/OnboardingTourModal';
 import { WorkspaceSkeleton } from './components/Common/AnimatedModal';
+import { ToastProvider, emitToast } from './components/Common/ToastContext';
+import { QuickActionsFab } from './components/Common/QuickActionsFab';
 import { isViewAllowedForRole, isSuperAdminUser } from './utils/rbac';
 import {
   getRouteSeoMetadata,
@@ -57,6 +59,9 @@ const LeaveAndPtmPanel = lazy(() =>
 );
 const ParentReportHub = lazy(() =>
   import('./components/Common/ParentReportHub').then((m) => ({ default: m.ParentReportHub }))
+);
+const ParentDashboard = lazy(() =>
+  import('./components/Parent/ParentDashboard').then((m) => ({ default: m.ParentDashboard }))
 );
 
 // Lazy-loaded Teacher Views
@@ -140,7 +145,7 @@ const VIEW_TO_SEO_PATH: Record<string, string> = {
 };
 
 const AppContent: React.FC = () => {
-  const { user, teacher, student, role, isLoading, mustChangePassword, setMustChangePassword, hasFeature } = useAuth();
+  const { user, teacher, student, role, isLoading, mustChangePassword, isDemo, loginDemo, logout, setMustChangePassword, hasFeature } = useAuth();
   const { t, language, toggleLanguage } = usePreferences();
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
@@ -160,6 +165,32 @@ const AppContent: React.FC = () => {
   });
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [quickSheetOpen, setQuickSheetOpen] = useState(false);
+  const [navProgressKey, setNavProgressKey] = useState(0);
+
+  // Smooth Splash Screen entrance & optical zoom-blur dissolve handoff
+  const [splashMinElapsed, setSplashMinElapsed] = useState(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
+  const [splashOverlayVisible, setSplashOverlayVisible] = useState(true);
+  const [splashExiting, setSplashExiting] = useState(false);
+
+  useEffect(() => {
+    if (splashMinElapsed) return;
+    const tMin = window.setTimeout(() => setSplashMinElapsed(true), 520);
+    return () => window.clearTimeout(tMin);
+  }, [splashMinElapsed]);
+
+  useEffect(() => {
+    if (!isLoading && splashMinElapsed && splashOverlayVisible && !splashExiting) {
+      setSplashExiting(true);
+      const tOut = window.setTimeout(() => {
+        setSplashOverlayVisible(false);
+      }, 340);
+      return () => window.clearTimeout(tOut);
+    }
+  }, [isLoading, splashMinElapsed, splashOverlayVisible, splashExiting]);
 
   const isNotFound = !isKnownAppPath(pathname);
 
@@ -221,6 +252,7 @@ const AppContent: React.FC = () => {
     }
     setCurrentView(view);
     setInitialDetailId(detailId);
+    setNavProgressKey((k) => k + 1);
 
     if (typeof window !== 'undefined' && !isNotFound) {
       const targetPath = VIEW_TO_SEO_PATH[view] || '/';
@@ -304,69 +336,78 @@ const AppContent: React.FC = () => {
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen glass-ambient-crystal relative overflow-hidden flex flex-col items-center justify-between p-6 text-slate-900 selection:bg-indigo-500 selection:text-white">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/40 blur-3xl" />
-          <div className="glass-orb-delayed absolute top-1/4 -right-28 w-96 h-96 rounded-full bg-sky-300/40 blur-3xl" />
-          <div className="glass-orb absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-emerald-300/38 blur-3xl" />
-          <div className="glass-orb-delayed bottom-12 -left-16 w-72 h-72 rounded-full bg-amber-300/32 blur-3xl" />
+  const splashOverlay = splashOverlayVisible ? (
+    <div
+      aria-hidden={!isLoading && splashExiting}
+      className={`fixed inset-0 z-[100] glass-ambient-crystal overflow-hidden flex flex-col items-center justify-between p-6 text-slate-900 selection:bg-indigo-500 selection:text-white ${
+        splashExiting ? 'splash-overlay-exit' : ''
+      }`}
+    >
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/40 blur-3xl" />
+        <div className="glass-orb-delayed absolute top-1/4 -right-28 w-96 h-96 rounded-full bg-sky-300/40 blur-3xl" />
+        <div className="glass-orb absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-emerald-300/38 blur-3xl" />
+        <div className="glass-orb-delayed bottom-12 -left-16 w-72 h-72 rounded-full bg-amber-300/32 blur-3xl" />
+      </div>
+
+      <div className="w-full" />
+
+      <div className="relative z-10 glass-modal rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 splash-card-enter">
+        <div className="relative soft-float">
+          <div className="splash-halo absolute -inset-3 rounded-3xl bg-gradient-to-br from-indigo-500/35 via-rose-400/30 to-emerald-400/35 blur-md pointer-events-none" />
+          <img
+            src="/logo.png"
+            alt="Academiq Logo"
+            referrerPolicy="no-referrer"
+            className="relative w-20 h-20 rounded-2xl object-cover shadow-xl shadow-indigo-500/25 ring-2 ring-white bg-white/90 p-0.5"
+          />
         </div>
 
-        <div className="w-full" />
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            Academiq
+          </h1>
+          <p className="text-xs font-medium text-slate-600">
+            Academic &amp; Online Mock Test Excellence Suite
+          </p>
+        </div>
 
-        <div className="relative z-10 glass-modal rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 anim-modal-enter">
-          <div className="relative soft-float">
-            <img
-              src="/logo.png"
-              alt="Academiq Logo"
-              referrerPolicy="no-referrer"
-              className="w-20 h-20 rounded-2xl object-cover shadow-xl shadow-indigo-500/25 ring-2 ring-white bg-white/90 p-0.5"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-              Academiq
-            </h1>
-            <p className="text-xs font-medium text-slate-600">
-              Academic &amp; Online Mock Test Excellence Suite
-            </p>
-          </div>
-
-          <div className="w-full max-w-xs py-1">
-            <div className="h-1.5 w-full glass-pill rounded-full overflow-hidden relative">
-              <div className="h-full w-1/2 bg-gradient-to-r from-indigo-600 via-amber-500 to-emerald-600 rounded-full loading-bar-sweep" />
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-white/70 w-full space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full glass-pill text-xs font-medium text-slate-800">
-              <span>Build by <strong className="text-indigo-700 font-bold">"Alok"</strong></span>
-            </div>
-            <div className="text-xs text-slate-600 flex flex-col sm:flex-row items-center justify-center gap-1.5">
-              <span>"For More Details" -</span>
-              <a
-                href="mailto:alokkumar02012@gmail.com"
-                className="text-emerald-700 hover:text-emerald-800 font-mono font-semibold underline underline-offset-2 transition-colors"
-              >
-                "alokkumar02012@gmail.com"
-              </a>
-            </div>
+        <div className="w-full max-w-xs py-1">
+          <div className="h-1.5 w-full glass-pill rounded-full overflow-hidden relative">
+            <div className="h-full w-1/2 bg-gradient-to-r from-indigo-600 via-amber-500 to-emerald-600 rounded-full loading-bar-sweep" />
           </div>
         </div>
 
-        <div className="relative z-10 text-[11px] text-slate-600 font-semibold pb-2">
-          Academiq Workspace · Offline Capable Architecture
+        <div className="pt-4 border-t border-white/70 w-full space-y-2">
+          <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full glass-pill text-xs font-medium text-slate-800">
+            <span>Build by <strong className="text-indigo-700 font-bold">"Alok"</strong></span>
+          </div>
+          <div className="text-xs text-slate-600 flex flex-col sm:flex-row items-center justify-center gap-1.5">
+            <span>"For More Details" -</span>
+            <a
+              href="mailto:alokkumar02012@gmail.com"
+              className="text-emerald-700 hover:text-emerald-800 font-mono font-semibold underline underline-offset-2 transition-colors"
+            >
+              "alokkumar02012@gmail.com"
+            </a>
+          </div>
         </div>
       </div>
-    );
+
+      <div className="relative z-10 text-[11px] text-slate-600 font-semibold pb-2">
+        Academiq Workspace · Offline Capable Architecture
+      </div>
+    </div>
+  ) : null;
+
+  if (isLoading) {
+    return splashOverlay;
   }
 
   if (!user) {
     return (
       <>
+        {splashOverlay}
         <LoginView initialRole={getRouteSeoMetadata(pathname).defaultRole} />
         <SupportChatWidget />
         <CookieConsentBanner />
@@ -380,6 +421,12 @@ const AppContent: React.FC = () => {
     role?.toLowerCase() === 'teacher' ||
     user.role?.toLowerCase() === 'teacher';
 
+  const isParent =
+    role === 'PARENT' ||
+    user.role === 'PARENT' ||
+    role?.toLowerCase() === 'parent' ||
+    user.role?.toLowerCase() === 'parent';
+
   const isStudent =
     role === 'STUDENT' ||
     user.role === 'STUDENT' ||
@@ -388,6 +435,18 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="academiq-glass-shell min-h-screen relative flex flex-col antialiased text-slate-900 overflow-x-clip selection:bg-indigo-500 selection:text-white">
+      {splashOverlay}
+
+      {/* Top Route Transition Shimmer Bar */}
+      {navProgressKey > 0 && (
+        <div
+          key={`nav-prog-${navProgressKey}`}
+          className="fixed top-0 left-0 right-0 h-0.5 z-[60] pointer-events-none overflow-hidden print:hidden"
+        >
+          <div className="h-full w-full bg-gradient-to-r from-indigo-600 via-rose-500 to-emerald-500 nav-progress-sweep" />
+        </div>
+      )}
+
       {/* Atmospheric Fixed Liquid Glass Backdrop & Chromatic Refractive Orbs */}
       <div className="fixed inset-0 -z-10 glass-ambient-canvas pointer-events-none overflow-hidden">
         <div className="glass-orb absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-rose-400/35 blur-3xl" />
@@ -432,9 +491,62 @@ const AppContent: React.FC = () => {
 
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 pb-28 lg:pb-8 max-w-7xl mx-auto w-full min-w-0">
+          {isDemo && (
+            <div className="mb-4 glass-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-indigo-200/70 print:hidden">
+              <div className="flex items-center gap-2 text-xs text-slate-800">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full glass-jewel-indigo text-white text-[10px] font-bold">
+                  LIVE DEMO
+                </span>
+                <span className="font-semibold">
+                  Exploring Sunrise Demo Academy as{' '}
+                  <strong className="text-indigo-700">
+                    {isTeacher ? 'Teacher' : isParent ? 'Parent / Guardian' : 'Student'}
+                  </strong>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['TEACHER', 'STUDENT', 'PARENT'] as const).map((demoRole) => {
+                  const active =
+                    (demoRole === 'TEACHER' && isTeacher) ||
+                    (demoRole === 'STUDENT' && isStudent) ||
+                    (demoRole === 'PARENT' && isParent);
+                  return (
+                    <button
+                      key={demoRole}
+                      type="button"
+                      disabled={active}
+                      onClick={async () => {
+                        await loginDemo(demoRole);
+                        emitToast({
+                          variant: 'info',
+                          title: 'Live Demo Switched',
+                          message: `Now previewing as ${demoRole === 'TEACHER' ? 'Teacher' : demoRole === 'PARENT' ? 'Parent / Guardian' : 'Student'}.`,
+                        });
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        active
+                          ? 'glass-jewel-emerald text-white cursor-default'
+                          : 'glass-pill text-slate-800 hover:bg-white/85'
+                      }`}
+                    >
+                      {demoRole === 'TEACHER' ? 'Teacher View' : demoRole === 'STUDENT' ? 'Student View' : 'Parent View'}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="px-2.5 py-1 rounded-lg glass-pill text-[11px] font-bold text-rose-700 hover:bg-rose-50/80 cursor-pointer"
+                >
+                  Exit Demo
+                </button>
+              </div>
+            </div>
+          )}
+
           <Suspense fallback={<ViewLoadingFallback />}>
             <div
-              key={`${isTeacher ? 'teacher' : isStudent ? 'student' : 'user'}-${currentView}-${initialDetailId || ''}`}
+              key={`${isTeacher ? 'teacher' : isParent ? 'parent' : isStudent ? 'student' : 'user'}-${currentView}-${initialDetailId || ''}`}
               className="page-transition-enter"
             >
             {isTeacher && (
@@ -537,6 +649,16 @@ const AppContent: React.FC = () => {
                 )}
               </>
             )}
+
+            {isParent && (
+              <>
+                {(currentView === 'dashboard' || currentView === 'parent-report') && (
+                  <ParentDashboard initialSection="overview" />
+                )}
+                {currentView === 'leave-ptm' && <ParentDashboard initialSection="leave-ptm" />}
+                {currentView === 'school-profile' && <SchoolProfileSection mode="student" />}
+              </>
+            )}
             </div>
           </Suspense>
 
@@ -616,6 +738,14 @@ const AppContent: React.FC = () => {
         onNavigate={handleNavigate}
       />
       <NetworkStatusIndicator />
+      <QuickActionsFab
+        onNavigate={handleNavigate}
+        onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenFeedback={() => setFeedbackModalOpen(true)}
+        sheetOpen={quickSheetOpen}
+        onOpenSheet={() => setQuickSheetOpen(true)}
+        onCloseSheet={() => setQuickSheetOpen(false)}
+      />
       <SupportChatWidget hasBottomNav />
       <CookieConsentBanner hasBottomNav />
 
@@ -651,9 +781,11 @@ const AppContent: React.FC = () => {
 export default function App() {
   return (
     <PreferencesProvider>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ToastProvider>
     </PreferencesProvider>
   );
 }

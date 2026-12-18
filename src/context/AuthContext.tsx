@@ -8,6 +8,8 @@ interface AuthContextType {
   user: User | null;
   teacher: TeacherProfile | null;
   student: StudentProfile | null;
+  parentChildren: StudentProfile[];
+  isDemo: boolean;
   role: Role | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -21,6 +23,8 @@ interface AuthContextType {
   loginTeacher: (identifier: string, pass: string) => Promise<void>;
   signupTeacher: (payload: any) => Promise<void>;
   loginStudent: (identifier: string, pass: string) => Promise<void>;
+  loginParent: (identifier: string, pass: string) => Promise<void>;
+  loginDemo: (role: 'TEACHER' | 'STUDENT' | 'PARENT') => Promise<void>;
   logout: () => Promise<void>;
   logoutAllDevices: () => Promise<void>;
   changePassword: (payload: { current_password?: string; new_password: string; confirm_password?: string }) => Promise<void>;
@@ -34,6 +38,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [teacher, setTeacher] = useState<TeacherProfile | null>(null);
   const [student, setStudent] = useState<StudentProfile | null>(null);
+  const [parentChildren, setParentChildren] = useState<StudentProfile[]>([]);
+  const [isDemo, setIsDemo] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [unreadNotifsCount, setUnreadNotifsCount] = useState<number>(0);
@@ -54,6 +60,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setTeacher(null);
     setStudent(null);
+    setParentChildren([]);
+    setIsDemo(false);
     setMustChangePassword(false);
     setUnreadNotifsCount(0);
     setEnabledFeatures([]);
@@ -72,10 +80,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await api.getMe();
       if (seq !== authSeqRef.current) return;
       if (data?.user) {
-        OfflineStorageEngine.upsertAuthenticatedSnapshot(data);
+        if (data.user.role?.toUpperCase() !== 'PARENT') {
+          OfflineStorageEngine.upsertAuthenticatedSnapshot(data);
+        }
         setUser(data.user);
         setTeacher(data.teacher || null);
         setStudent(data.student || null);
+        setParentChildren(Array.isArray(data.parent_children) ? data.parent_children : []);
+        setIsDemo(!!data.is_demo);
         setMustChangePassword(!!data.must_change_password);
         setUnreadNotifsCount(data.unreadNotifications || 0);
         setEnabledFeatures(normalizeFeatureKeys(data.enabled_features));
@@ -242,7 +254,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
     setStudent(res.student || null);
     setTeacher(null);
+    setParentChildren([]);
+    setIsDemo(!!res.is_demo);
     setMustChangePassword(!!res.must_change_password);
+    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    syncUnreadNotifications();
+  };
+
+  const loginParent = async (identifier: string, pass: string) => {
+    setAuthError(null);
+    authSeqRef.current += 1;
+    const res = await api.parentLogin(identifier.trim(), pass);
+    if (!res?.token) {
+      throw new Error('Authentication token missing from server response.');
+    }
+    authSeqRef.current += 1;
+    localStorage.setItem('edupulse_token', res.token);
+    try {
+      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
+    } catch {
+      // ignore
+    }
+    setUser(res.user);
+    setStudent(res.student || null);
+    setTeacher(null);
+    setParentChildren(Array.isArray(res.parent_children) ? res.parent_children : []);
+    setIsDemo(!!res.is_demo);
+    setMustChangePassword(false);
+    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    syncUnreadNotifications();
+  };
+
+  const loginDemo = async (demoRole: 'TEACHER' | 'STUDENT' | 'PARENT') => {
+    setAuthError(null);
+    authSeqRef.current += 1;
+    const res = await api.demoLogin(demoRole);
+    if (!res?.token) {
+      throw new Error('Demo login failed to return a session token.');
+    }
+    authSeqRef.current += 1;
+    localStorage.setItem('edupulse_token', res.token);
+    try {
+      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
+    } catch {
+      // ignore
+    }
+    setUser(res.user);
+    setTeacher(res.teacher || null);
+    setStudent(res.student || null);
+    setParentChildren(Array.isArray(res.parent_children) ? res.parent_children : []);
+    setIsDemo(true);
+    setMustChangePassword(false);
     setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
     syncUnreadNotifications();
   };
@@ -290,10 +352,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         teacher,
         student,
+        parentChildren,
         role,
         isAuthenticated,
         isLoading,
         mustChangePassword,
+        isDemo,
         unreadNotifsCount,
         enabledFeatures,
         authError,
@@ -303,6 +367,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginTeacher,
         signupTeacher,
         loginStudent,
+        loginParent,
+        loginDemo,
         logout,
         logoutAllDevices,
         changePassword,

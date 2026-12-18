@@ -79,6 +79,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     role?.toLowerCase() === 'teacher' ||
     user?.role?.toLowerCase() === 'teacher';
 
+  const isParent =
+    role === 'PARENT' ||
+    user?.role === 'PARENT' ||
+    role?.toLowerCase() === 'parent' ||
+    user?.role?.toLowerCase() === 'parent';
+
   const canUseLeavePtm = hasFeature('leave_ptm');
   const canUseParentReport = hasFeature('parent_weekly_report');
 
@@ -129,8 +135,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'profile', label: t('menu.profile'), icon: User },
   ];
 
+  const parentNavItems: NavItem[] = [
+    { id: 'dashboard', label: language === 'hi' ? 'बच्चे की प्रगति' : 'Child Progress', icon: LayoutDashboard },
+    { id: 'parent-report', label: language === 'hi' ? 'साप्ताहिक रिपोर्ट' : 'Weekly Report & PDF', icon: FileSpreadsheet },
+    { id: 'leave-ptm', label: language === 'hi' ? 'छुट्टी व PTM' : 'Leave & PTM', icon: CalendarClock },
+    { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
+  ];
+
   const isSuperAdmin = isSuperAdminUser(user, teacher, student);
-  const baseNavItems = isTeacher ? teacherNavItems : studentNavItems;
+  const baseNavItems = isTeacher ? teacherNavItems : isParent ? parentNavItems : studentNavItems;
   const navItems: NavItem[] = isSuperAdmin
     ? [{ id: 'platform-admin', label: t('menu.admin'), icon: ShieldCheck }, ...baseNavItems]
     : baseNavItems;
@@ -152,7 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar container: Floating Crystal Liquid Glass on Desktop, Full Frosted Drawer on Mobile */}
       <aside
         id="app-sidebar"
-        className={`fixed lg:sticky top-0 lg:top-20 bottom-0 lg:bottom-auto lg:h-[calc(100vh-5.75rem)] lg:my-3 lg:ml-3 left-0 z-50 lg:z-20 w-72 lg:w-64 glass-sidebar text-slate-800 border-r lg:border lg:rounded-3xl overflow-hidden flex flex-col justify-between transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shrink-0 print:hidden ${
+        className={`fixed lg:sticky top-0 lg:top-20 bottom-0 lg:bottom-auto lg:h-[calc(100vh-5.75rem)] lg:my-3 lg:ml-3 left-0 z-50 lg:z-20 w-72 lg:w-64 glass-sidebar text-slate-800 border-r lg:border lg:rounded-3xl overflow-hidden flex flex-col justify-between transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 print:hidden ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -178,6 +191,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="block text-[11px] font-medium text-slate-600 truncate">
                 {isTeacher
                   ? `Teacher: ${teacher?.teacher_id || 'teacher001'}`
+                  : isParent
+                  ? `Parent: ${student?.parent_name || user?.name || 'Guardian'}`
                   : `${student?.class_name || 'Student'} · ID: ${student?.student_id || 'STU-001'}`}
               </span>
             </div>
@@ -197,10 +212,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Middle: Navigation Items */}
         <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-1 scrollbar-thin">
           <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            {isTeacher ? 'Faculty Workspace' : 'Student Portal'}
+            {isTeacher ? 'Faculty Workspace' : isParent ? 'Parent / Guardian Portal' : 'Student Portal'}
           </div>
 
-          {navItems.map((item) => {
+          {navItems.map((item, idx) => {
             const Icon = item.icon;
             const isActive = current === item.id;
             const isAdminItem = item.id === 'platform-admin';
@@ -210,8 +225,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={item.id}
                 id={`sidebar-nav-${item.id}`}
                 type="button"
+                style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
                 onClick={() => handleSelect(item.id)}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group cursor-pointer ${
+                  isOpen ? 'stagger-item' : ''
+                } ${
                   isActive
                     ? isAdminItem
                       ? 'glass-jewel-emerald text-white font-semibold'
@@ -219,8 +237,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       ? 'glass-jewel-indigo text-white font-semibold'
                       : 'glass-jewel-emerald text-white font-semibold'
                     : isAdminItem
-                    ? 'bg-emerald-500/12 text-emerald-900 border border-emerald-300/60 hover:bg-emerald-500/20'
-                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] active:bg-white/70'
+                    ? 'bg-emerald-500/12 text-emerald-900 border border-emerald-300/60 hover:bg-emerald-500/20 hover:translate-x-1'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55 hover:translate-x-1 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] active:bg-white/70'
                 }`}
               >
                 <Icon

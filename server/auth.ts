@@ -14,6 +14,8 @@ export interface TokenPayload {
   teacherId?: string;
   studentId?: string;
   studentDocId?: string;
+  parentStudentDocIds?: string[];
+  isDemo?: boolean;
   email: string;
   name: string;
   sessionVersion?: number;
@@ -87,10 +89,10 @@ export async function authenticateToken(
           res.status(403).json({ error: 'This institution account is currently deactivated.' });
           return;
         }
-      } else if (decoded.role?.toUpperCase() === 'STUDENT') {
+      } else if (decoded.role?.toUpperCase() === 'STUDENT' || decoded.role?.toUpperCase() === 'PARENT') {
         const stuRec = db.students.find((s) => s.id === decoded.studentDocId || s.user_id === decoded.userId);
         if (stuRec && !stuRec.is_active) {
-          res.status(403).json({ error: 'Your student account is currently deactivated.' });
+          res.status(403).json({ error: 'This student account is currently deactivated.' });
           return;
         }
         if (stuRec) {
@@ -111,7 +113,7 @@ export async function authenticateToken(
   }
 }
 
-export const SUPER_ADMIN_EMAIL = 'alokkumar02012@gmail.com';
+export const SUPER_ADMIN_EMAIL = 'rina09864@gmail.com';
 
 export function isSuperAdminEmail(email?: string | null): boolean {
   return typeof email === 'string' && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
@@ -168,6 +170,27 @@ export function requireStudent(
   if (role !== 'STUDENT') {
     res.status(403).json({
       error: 'Access denied. This section is strictly for enrolled student accounts.',
+    });
+    return;
+  }
+
+  next();
+}
+
+export function requireParent(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+
+  const role = req.user.role?.toUpperCase();
+  if (role !== 'PARENT') {
+    res.status(403).json({
+      error: 'Access denied. This portal is strictly for authenticated Parent / Guardian accounts.',
     });
     return;
   }

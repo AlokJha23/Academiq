@@ -22,6 +22,7 @@ import { isSuperAdminUser } from '../../utils/rbac';
 import { usePreferences } from '../../context/PreferencesContext';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAnimatedPresence } from './AnimatedModal';
+import { emitToast } from './ToastContext';
 
 interface NavbarProps {
   onOpenNotifications?: () => void;
@@ -48,18 +49,27 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleSidebar,
   activeView,
 }) => {
-  const { user, teacher, student, role, logout, unreadNotifsCount, refreshAuth } = useAuth();
+  const { user, teacher, student, role, isDemo, logout, unreadNotifsCount, refreshAuth } = useAuth();
   const { language, toggleLanguage, t } = usePreferences();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuAnim = useAnimatedPresence(showUserMenu, 180);
   const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
 
-  const displayName = teacher?.name || student?.name || user?.name || 'User';
   const isTeacher =
     role === 'TEACHER' ||
     user?.role === 'TEACHER' ||
     role?.toLowerCase() === 'teacher' ||
     user?.role?.toLowerCase() === 'teacher';
+
+  const isParent =
+    role === 'PARENT' ||
+    user?.role === 'PARENT' ||
+    role?.toLowerCase() === 'parent' ||
+    user?.role?.toLowerCase() === 'parent';
+
+  const displayName = isParent
+    ? user?.name || student?.parent_name || 'Parent / Guardian'
+    : teacher?.name || student?.name || user?.name || 'User';
 
   const isAcademyMode = teacher?.active_workspace_mode === 'academy';
   const isSuperAdmin = isSuperAdminUser(user, teacher, student);
@@ -70,14 +80,23 @@ export const Navbar: React.FC<NavbarProps> = ({
       const nextMode = isAcademyMode ? 'personal' : 'academy';
       await api.teacher.switchWorkspace(nextMode);
       await refreshAuth();
+      emitToast({
+        variant: 'success',
+        title: 'Workspace Switched',
+        message: nextMode === 'academy' ? 'Switched to Academy Shared workspace.' : 'Switched to Personal workspace.',
+      });
     } catch (err) {
       console.error('Failed to toggle workspace:', err);
+      emitToast({
+        variant: 'error',
+        message: 'Could not switch workspace right now.',
+      });
     } finally {
       setIsSwitchingWorkspace(false);
     }
   };
 
-  const roleLabel = isTeacher ? 'Teacher / Educator' : 'Enrolled Student';
+  const roleLabel = isTeacher ? 'Teacher / Educator' : isParent ? 'Parent / Guardian' : 'Enrolled Student';
   const schoolName = isTeacher
     ? teacher?.academy_name || teacher?.institution || 'Academiq Campus'
     : student?.academy_name || 'Academiq Campus';
@@ -126,6 +145,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ? teacher?.academy_code
                       ? `School Code: ${teacher.academy_code}`
                       : 'Faculty Portal'
+                    : isParent
+                    ? student?.name
+                      ? `Parent Portal • Ward: ${student.name}`
+                      : 'Parent / Guardian Portal'
                     : student?.class_name
                     ? `${student.class_name} • ${student.academy_code ? `Code: ${student.academy_code}` : 'Student Portal'}`
                     : 'Student Learning Portal'}
@@ -134,22 +157,29 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          {/* Middle: Search Trigger (Tablet & Desktop) */}
-          <div className="flex-1 min-w-[110px] max-w-md mx-2 lg:mx-4 hidden md:block">
-            <button
-              id="global-search-trigger-btn"
-              type="button"
-              onClick={onOpenSearch}
-              className="w-full flex items-center justify-between px-3.5 py-1.5 rounded-xl glass-input border text-slate-600 text-xs hover:bg-white/75 hover:border-white transition-all cursor-pointer"
-            >
-              <span className="flex items-center gap-2 truncate min-w-0">
-                <Search className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <span className="truncate">{t('nav.searchPlaceholder')}</span>
-              </span>
-              <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono glass-pill rounded text-slate-700 shrink-0 ml-2">
-                ⌘K
-              </kbd>
-            </button>
+          {/* Middle: Expandable Search Trigger (Tablet & Desktop, hidden for read-only Parent role) */}
+          <div className="flex-1 min-w-[110px] max-w-sm hover:max-w-md focus-within:max-w-md mx-2 lg:mx-4 hidden md:block transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
+            {!isParent ? (
+              <button
+                id="global-search-trigger-btn"
+                type="button"
+                onClick={onOpenSearch}
+                className="w-full glass-search-expand flex items-center justify-between px-3.5 py-1.5 rounded-xl glass-input border text-slate-600 text-xs hover:bg-white/80 hover:border-white hover:shadow-md transition-all cursor-pointer"
+              >
+                <span className="flex items-center gap-2 truncate min-w-0">
+                  <Search className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <span className="truncate">{t('nav.searchPlaceholder')}</span>
+                </span>
+                <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono glass-pill rounded text-slate-700 shrink-0 ml-2">
+                  ⌘K
+                </kbd>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-pill text-xs font-semibold text-emerald-800">
+                <User className="w-3.5 h-3.5" />
+                <span>Parent / Guardian Read-Only Portal</span>
+              </div>
+            )}
           </div>
 
           {/* Right: Desktop/Tablet Inline Tools + Always-Visible Primary Actions */}
@@ -276,11 +306,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
                 <div className="hidden lg:block min-w-0">
                   <span className="block text-xs font-semibold text-slate-900 leading-tight truncate max-w-[130px]">
-                    {displayName}
+                    {displayName}{isDemo ? ' (Demo)' : ''}
                   </span>
                   <span className="block text-[11px] text-slate-600 leading-tight truncate max-w-[140px]">
                     {isTeacher
                       ? teacher?.subject || 'All Subjects'
+                      : isParent
+                      ? 'Parent / Guardian'
                       : `${student?.class_name || 'Class'} (${student?.student_id || ''})`}
                   </span>
                 </div>
@@ -447,6 +479,15 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+          <button
+            id="mobile-quick-sheet-btn"
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('academiq:open-quick-sheet'))}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-pill hover:bg-white/85 text-indigo-800 text-[11px] font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <span>Quick</span>
+          </button>
+
           <PWAInstallButton variant="chip" />
 
           <button

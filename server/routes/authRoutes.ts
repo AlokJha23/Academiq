@@ -19,6 +19,7 @@ import {
   StudentVisibleSchoolField,
   StudentPasswordUpdateLog,
 } from '../../src/types';
+import { ensureDemoWorkspace } from '../demoSeeder';
 
 export const authRouter = Router();
 
@@ -610,6 +611,287 @@ authRouter.post('/student/signup', (req, res) => {
   });
 });
 
+function normalizeDigits(val?: string): string {
+  return String(val || '').replace(/\D+/g, '');
+}
+
+// Parent / Guardian Login (by Student ID, Parent Email, or Parent Phone + Student Password)
+authRouter.post('/parent/login', (req, res) => {
+  const { identifier, password } = req.body || {};
+
+  if (!identifier || !password) {
+    res.status(400).json({ error: 'Please enter Student ID / Parent Phone / Email and password.' });
+    return;
+  }
+
+  const db = getDB();
+  const cleanId = String(identifier).trim();
+  const lowerId = cleanId.toLowerCase();
+  const cleanDigits = normalizeDigits(cleanId);
+
+  const matchingStudents = db.students.filter((s) => {
+    if (s.is_active === false) return false;
+    if (s.student_id.toLowerCase() === lowerId) return true;
+    if (s.email && s.email.toLowerCase() === lowerId) return true;
+    if (s.parent_email && s.parent_email.toLowerCase() === lowerId) return true;
+    if (cleanDigits.length >= 7) {
+      const pDigits = normalizeDigits(s.parent_phone);
+      if (pDigits && (pDigits === cleanDigits || pDigits.endsWith(cleanDigits) || cleanDigits.endsWith(pDigits))) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  if (!matchingStudents.length) {
+    res.status(401).json({
+      error: 'No student record matched that Student ID, Parent Email, or Guardian Phone.',
+    });
+    return;
+  }
+
+  let verifiedPrimary: typeof matchingStudents[number] | null = null;
+  let verifiedUser: any = null;
+  for (const stu of matchingStudents) {
+    const u = db.users.find((x) => x.id === stu.user_id);
+    if (u && u.is_active && verifyPassword(String(password), u.password_hash || '')) {
+      verifiedPrimary = stu;
+      verifiedUser = u;
+      break;
+    }
+  }
+
+  if (!verifiedPrimary || !verifiedUser) {
+    res.status(401).json({ error: 'Incorrect password for the linked student account.' });
+    return;
+  }
+
+  const directTeacher = db.teachers.find(
+    (t) => t.id === verifiedPrimary.teacher_id || t.academy_id === verifiedPrimary.teacher_id
+  );
+  const studentAcademyId = directTeacher?.academy_id || verifiedPrimary.teacher_id;
+  if (Array.isArray(db.suspended_academies) && db.suspended_academies.includes(studentAcademyId)) {
+    res.status(403).json({
+      error: 'Your institution account is currently deactivated. Please contact school administration.',
+    });
+    return;
+  }
+
+  // Resolve all linked siblings in same school sharing guardian email or phone
+  const primaryDigits = normalizeDigits(verifiedPrimary.parent_phone);
+  const primaryParentEmail = (verifiedPrimary.parent_email || '').trim().toLowerCase();
+  const linkedSiblings = db.students.filter((s) => {
+    if (s.is_active === false) return false;
+    if (s.id === verifiedPrimary.id) return true;
+    const owner = db.teachers.find((t) => t.id === s.teacher_id || t.academy_id === s.teacher_id);
+    const sAcademy = owner?.academy_id || s.teacher_id;
+    if (sAcademy !== studentAcademyId) return false;
+    if (primaryParentEmail && (s.parent_email || '').trim().toLowerCase() === primaryParentEmail) return true;
+    const sDigits = normalizeDigits(s.parent_phone);
+    if (primaryDigits.length >= 7 && sDigits.length >= 7 && (sDigits === primaryDigits || sDigits.endsWith(primaryDigits) || primaryDigits.endsWith(sDigits))) {
+      return true;
+    }
+    return false;
+  });
+
+  const schoolBranding = resolveCanonicalAcademyBranding(db, directTeacher);
+  const resolvedSchoolName =
+    schoolBranding?.academyName ||
+    verifiedPrimary.academy_name ||
+    directTeacher?.academy_name ||
+    directTeacher?.institution ||
+    'Academiq Campus';
+
+  const parentDisplayName = verifiedPrimary.parent_name || `Parent of ${verifiedPrimary.name}`;
+  const parentDisplayEmail = verifiedPrimary.parent_email || verifiedPrimary.email || verifiedUser.email;
+
+  const loginEntry = recordUserLoginActivity(req, verifiedUser, {
+    loginId: `PARENT:${verifiedPrimary.student_id}`,
+    academyId: studentAcademyId,
+    academyName: resolvedSchoolName,
+    authMethod: 'password',
+  });
+  saveDB();
+
+  const token = generateToken({
+    userId: verifiedUser.id,
+    role: 'PARENT',
+    studentId: verifiedPrimary.student_id,
+    studentDocId: verifiedPrimary.id,
+    parentStudentDocIds: linkedSiblings.map((s) => s.id),
+    email: parentDisplayEmail,
+    name: parentDisplayName,
+    sessionVersion: verifiedUser.session_version || 1,
+    sessionId: loginEntry.id,
+  });
+
+  const { password_hash: _ph, ...safeUser } = verifiedUser;
+  const sanitizeChild = (s: typeof verifiedPrimary) => {
+    const { student_updated_password: _hidden, ...safeChild } = s;
+    return {
+      ...safeChild,
+      academy_name: resolvedSchoolName,
+      academy_code: schoolBranding?.academyCode || s.academy_code || directTeacher?.academy_code || 'SCH-0000',
+      academy_logo: schoolBranding?.academyLogo || s.academy_logo || directTeacher?.academy_logo || '',
+    };
+  };
+
+  res.json({
+    token,
+    user: {
+      ...safeUser,
+      role: 'PARENT',
+      name: parentDisplayName,
+      email: parentDisplayEmail,
+    },
+    student: sanitizeChild(verifiedPrimary),
+    parent_children: linkedSiblings.map(sanitizeChild),
+    must_change_password: false,
+    enabled_features: getAcademyEnabledFeatures(studentAcademyId),
+    session_id: loginEntry.id,
+    last_login_at: loginEntry.logged_in_at,
+    message: 'Parent portal authenticated successfully',
+  });
+});
+
+// One-Click Interactive Demo Login (Teacher, Student, or Parent — strictly isolated to demo campus)
+authRouter.post('/demo-login', (req, res) => {
+  const requestedRole = String(req.body?.role || 'TEACHER').trim().toUpperCase();
+  const { teacherUser, teacher, primaryStudentUser, primaryStudent, siblingStudent } = ensureDemoWorkspace();
+  const db = getDB();
+
+  if (requestedRole === 'TEACHER') {
+    const hydratedTeacher = hydrateTeacherWithBranding(db, teacher);
+    const academyId = hydratedTeacher.academy_id || hydratedTeacher.id;
+    const loginEntry = recordUserLoginActivity(req, teacherUser, {
+      loginId: hydratedTeacher.teacher_id,
+      academyId,
+      academyName: hydratedTeacher.academy_name || hydratedTeacher.institution,
+      authMethod: 'password',
+    });
+    saveDB();
+
+    const token = generateToken({
+      userId: teacherUser.id,
+      role: 'TEACHER',
+      teacherId: teacher.id,
+      isDemo: true,
+      email: teacherUser.email,
+      name: teacherUser.name,
+      sessionVersion: teacherUser.session_version || 1,
+      sessionId: loginEntry.id,
+    });
+    const { password_hash: _ph, ...safeUser } = teacherUser;
+    res.json({
+      token,
+      user: safeUser,
+      teacher: hydratedTeacher,
+      is_demo: true,
+      must_change_password: false,
+      enabled_features: getAcademyEnabledFeatures(academyId),
+      session_id: loginEntry.id,
+      last_login_at: loginEntry.logged_in_at,
+      message: 'Signed in to interactive Teacher Demo',
+    });
+    return;
+  }
+
+  const hydratedTeacher = hydrateTeacherWithBranding(db, teacher);
+  const academyId = hydratedTeacher.academy_id || hydratedTeacher.id;
+  const schoolName = hydratedTeacher.academy_name || 'Academiq Sunrise Model School';
+
+  if (requestedRole === 'PARENT') {
+    const loginEntry = recordUserLoginActivity(req, primaryStudentUser, {
+      loginId: `DEMO-PARENT:${primaryStudent.student_id}`,
+      academyId,
+      academyName: schoolName,
+      authMethod: 'password',
+    });
+    saveDB();
+
+    const linked = [primaryStudent, siblingStudent].filter(Boolean);
+    const token = generateToken({
+      userId: primaryStudentUser.id,
+      role: 'PARENT',
+      studentId: primaryStudent.student_id,
+      studentDocId: primaryStudent.id,
+      parentStudentDocIds: linked.map((c) => c.id),
+      isDemo: true,
+      email: primaryStudent.parent_email || primaryStudent.email,
+      name: primaryStudent.parent_name || 'Rajesh Verma (Demo Parent)',
+      sessionVersion: primaryStudentUser.session_version || 1,
+      sessionId: loginEntry.id,
+    });
+    const { password_hash: _ph, ...safeUser } = primaryStudentUser;
+    const sanitizeChild = (s: any) => {
+      const { student_updated_password: _hidden, ...rest } = s;
+      return {
+        ...rest,
+        academy_name: schoolName,
+        academy_code: hydratedTeacher.academy_code,
+        academy_logo: hydratedTeacher.academy_logo || '',
+      };
+    };
+    res.json({
+      token,
+      user: {
+        ...safeUser,
+        role: 'PARENT',
+        name: primaryStudent.parent_name || 'Rajesh Verma',
+        email: primaryStudent.parent_email || primaryStudent.email,
+      },
+      student: sanitizeChild(primaryStudent),
+      parent_children: linked.map(sanitizeChild),
+      is_demo: true,
+      must_change_password: false,
+      enabled_features: getAcademyEnabledFeatures(academyId),
+      session_id: loginEntry.id,
+      last_login_at: loginEntry.logged_in_at,
+      message: 'Signed in to interactive Parent Demo',
+    });
+    return;
+  }
+
+  // Default: STUDENT demo
+  const loginEntry = recordUserLoginActivity(req, primaryStudentUser, {
+    loginId: primaryStudent.student_id,
+    academyId,
+    academyName: schoolName,
+    authMethod: 'password',
+  });
+  saveDB();
+
+  const token = generateToken({
+    userId: primaryStudentUser.id,
+    role: 'STUDENT',
+    studentId: primaryStudent.student_id,
+    studentDocId: primaryStudent.id,
+    isDemo: true,
+    email: primaryStudentUser.email,
+    name: primaryStudentUser.name,
+    sessionVersion: primaryStudentUser.session_version || 1,
+    sessionId: loginEntry.id,
+  });
+  const { password_hash: _ph, ...safeUser } = primaryStudentUser;
+  const { student_updated_password: _hidden, ...safeStu } = primaryStudent;
+  res.json({
+    token,
+    user: safeUser,
+    student: {
+      ...safeStu,
+      academy_name: schoolName,
+      academy_code: hydratedTeacher.academy_code,
+      academy_logo: hydratedTeacher.academy_logo || '',
+    },
+    is_demo: true,
+    must_change_password: false,
+    enabled_features: getAcademyEnabledFeatures(academyId),
+    session_id: loginEntry.id,
+    last_login_at: loginEntry.logged_in_at,
+    message: 'Signed in to interactive Student Demo',
+  });
+});
+
 // Change Password (Used for first-login force change and user settings)
 authRouter.post('/change-password', authenticateToken, (req: AuthenticatedRequest, res: Response) => {
   const { current_password, new_password, confirm_password } = req.body || {};
@@ -748,13 +1030,52 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
 
   let teacher: TeacherProfile | undefined;
   let student: StudentProfile | undefined;
+  let parentChildren: StudentProfile[] | undefined;
+  const tokenRole = (req.user?.role || user.role || '').toUpperCase();
 
-  if (user.role === 'TEACHER') {
+  if (tokenRole === 'TEACHER' || tokenRole === 'ADMIN') {
     const rawTeacher = db.teachers.find((t) => t.user_id === user.id || t.id === req.user?.teacherId);
     if (rawTeacher) {
       teacher = hydrateTeacherWithBranding(db, rawTeacher);
     }
-  } else if (user.role === 'STUDENT') {
+  } else if (tokenRole === 'PARENT') {
+    const allowedIds = Array.isArray(req.user?.parentStudentDocIds) && req.user.parentStudentDocIds.length > 0
+      ? req.user.parentStudentDocIds
+      : req.user?.studentDocId
+      ? [req.user.studentDocId]
+      : [];
+    const matchedChildren = db.students.filter((s) => allowedIds.includes(s.id) && s.is_active !== false);
+    const formatChild = (rawStudent: StudentProfile): StudentProfile => {
+      const directTeacher = db.teachers.find(
+        (t) => t.id === rawStudent.teacher_id || t.academy_id === rawStudent.teacher_id
+      );
+      const schoolBranding = resolveCanonicalAcademyBranding(db, directTeacher);
+      const { student_updated_password: _hiddenPwd, ...safeRawStudent } = rawStudent;
+      return {
+        ...safeRawStudent,
+        phone: rawStudent.phone || '',
+        profile_photo: rawStudent.profile_photo || '',
+        academy_name:
+          schoolBranding?.academyName ||
+          rawStudent.academy_name ||
+          directTeacher?.academy_name ||
+          directTeacher?.institution ||
+          'Academiq Campus',
+        academy_code:
+          schoolBranding?.academyCode ||
+          rawStudent.academy_code ||
+          directTeacher?.academy_code ||
+          'SCH-0000',
+        academy_logo:
+          schoolBranding?.academyLogo ||
+          rawStudent.academy_logo ||
+          directTeacher?.academy_logo ||
+          '',
+      };
+    };
+    parentChildren = matchedChildren.map(formatChild);
+    student = parentChildren[0];
+  } else if (tokenRole === 'STUDENT') {
     const rawStudent = db.students.find((s) => s.user_id === user?.id);
     if (rawStudent) {
       const directTeacher = db.teachers.find(
@@ -801,11 +1122,23 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
     resolvedAcademyId = ownerTeacher?.academy_id || student.teacher_id;
   }
 
+  const effectiveSafeUser =
+    tokenRole === 'PARENT'
+      ? {
+          ...safeUser,
+          role: 'PARENT' as const,
+          name: req.user?.name || student?.parent_name || safeUser.name,
+          email: req.user?.email || student?.parent_email || safeUser.email,
+        }
+      : safeUser;
+
   res.json({
-    user: safeUser,
+    user: effectiveSafeUser,
     teacher,
     student,
-    must_change_password: !!user.must_change_password,
+    parent_children: parentChildren,
+    is_demo: !!req.user?.isDemo,
+    must_change_password: tokenRole === 'PARENT' ? false : !!user.must_change_password,
     unreadNotifications,
     enabled_features: getAcademyEnabledFeatures(resolvedAcademyId),
   });

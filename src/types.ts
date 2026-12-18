@@ -1,6 +1,6 @@
 import { SchoolFeatureKey } from './utils/featureFlags';
 
-export type Role = 'TEACHER' | 'STUDENT' | 'ADMIN' | 'teacher' | 'student' | 'admin';
+export type Role = 'TEACHER' | 'STUDENT' | 'PARENT' | 'ADMIN' | 'teacher' | 'student' | 'parent' | 'admin';
 
 export interface User {
   id: string;
@@ -132,6 +132,7 @@ export interface StudentProfile {
   batch_name?: string;
   parent_name: string;
   parent_phone: string;
+  parent_email?: string;
   dob?: string;
   address?: string;
   emergency_contact?: string;
@@ -480,6 +481,8 @@ export interface AuthResponse {
   user: User;
   teacher?: TeacherProfile;
   student?: StudentProfile;
+  parent_children?: StudentProfile[];
+  is_demo?: boolean;
   must_change_password?: boolean;
   enabled_features?: SchoolFeatureKey[];
   session_id?: string;

@@ -23,7 +23,7 @@ export type Permission =
   | 'STUDENT_VIEW_ANNOUNCEMENTS'
   | 'STUDENT_ASK_DOUBTS';
 
-export type CanonicalRole = 'TEACHER' | 'STUDENT' | 'ADMIN';
+export type CanonicalRole = 'TEACHER' | 'STUDENT' | 'PARENT' | 'ADMIN';
 
 export const ROLE_PERMISSIONS: Record<CanonicalRole, Permission[]> = {
   TEACHER: [
@@ -60,6 +60,11 @@ export const ROLE_PERMISSIONS: Record<CanonicalRole, Permission[]> = {
     'STUDENT_VIEW_MARKS',
     'STUDENT_VIEW_ANNOUNCEMENTS',
     'STUDENT_ASK_DOUBTS',
+  ],
+  PARENT: [
+    'STUDENT_VIEW_ATTENDANCE',
+    'STUDENT_VIEW_MARKS',
+    'STUDENT_VIEW_ANNOUNCEMENTS',
   ],
 };
 
@@ -106,6 +111,13 @@ export const STUDENT_ALLOWED_VIEWS: readonly string[] = [
   'profile',
 ];
 
+export const PARENT_ALLOWED_VIEWS: readonly string[] = [
+  'dashboard',
+  'parent-report',
+  'leave-ptm',
+  'school-profile',
+];
+
 /**
  * Normalizes role string to canonical uppercase Role
  */
@@ -113,6 +125,7 @@ export function normalizeRole(rawRole?: string | null): CanonicalRole {
   if (!rawRole) return 'STUDENT';
   const upper = rawRole.toUpperCase();
   if (upper === 'TEACHER' || upper === 'ADMIN') return 'TEACHER';
+  if (upper === 'PARENT') return 'PARENT';
   return 'STUDENT';
 }
 
@@ -126,7 +139,7 @@ export function hasPermission(rawRole?: string | null, permission?: Permission):
   return permissions.includes(permission);
 }
 
-export const SUPER_ADMIN_EMAIL = 'alokkumar02012@gmail.com';
+export const SUPER_ADMIN_EMAIL = 'rina09864@gmail.com';
 
 export function isSuperAdminEmail(email?: string | null): boolean {
   return typeof email === 'string' && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
@@ -162,13 +175,16 @@ export function isViewAllowedForRole(
   if (role === 'TEACHER') {
     return TEACHER_ALLOWED_VIEWS.includes(view);
   }
+  if (role === 'PARENT') {
+    return PARENT_ALLOWED_VIEWS.includes(view);
+  }
   return STUDENT_ALLOWED_VIEWS.includes(view);
 }
 
 interface RBACGuardProps {
   role?: string | null;
   permission?: Permission;
-  requiredRole?: 'TEACHER' | 'STUDENT' | 'ADMIN';
+  requiredRole?: 'TEACHER' | 'STUDENT' | 'PARENT' | 'ADMIN';
   allowedViews?: string[];
   currentView?: string;
   fallback?: React.ReactNode;

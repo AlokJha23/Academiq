@@ -312,6 +312,32 @@ export const api = {
     }
   },
 
+  async parentLogin(identifier: string, password?: string): Promise<AuthResponse> {
+    const res = await fetchWithTimeout(
+      `${API_BASE}/auth/parent/login`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password }),
+      },
+      15000
+    );
+    return await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+  },
+
+  async demoLogin(role: 'TEACHER' | 'STUDENT' | 'PARENT'): Promise<AuthResponse> {
+    const res = await fetchWithTimeout(
+      `${API_BASE}/auth/demo-login`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      },
+      15000
+    );
+    return await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+  },
+
   async changePassword(payload: {
     current_password?: string;
     new_password: string;
@@ -3299,6 +3325,31 @@ export const api = {
         if (!shouldUseOfflineFallback(err)) throw err;
         return OfflineStorageEngine.markAdminPasswordUpdatesSeen(id);
       }
+    },
+  },
+
+  parent: {
+    async getOverview(studentId?: string) {
+      const qs = buildQueryString(studentId ? { studentId } : undefined);
+      const res = await apiFetch(`${API_BASE}/parent/overview${qs}`, {
+        headers: getHeaders(),
+      });
+      return await handleResponse<any>(res);
+    },
+
+    async submitLeaveRequest(payload: {
+      student_doc_id?: string;
+      leave_type: string;
+      from_date: string;
+      to_date: string;
+      reason: string;
+    }) {
+      const res = await apiFetch(`${API_BASE}/parent/leave-request`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      return await handleResponse<any>(res);
     },
   },
 };

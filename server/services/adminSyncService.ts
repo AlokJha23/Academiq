@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { getDB } from '../db';
 
-const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || 'alokkumar02012@gmail.com';
+const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || 'rina09864@gmail.com';
 
 let cachedTransporter: nodemailer.Transporter | null = null;
 

@@ -23,7 +23,8 @@ import {
   Trash2,
   Image as ImageIcon,
   ChevronDown,
-  ChevronUp,
+  HeartHandshake,
+  Play,
 } from 'lucide-react';
 import { readImageFileAsDataUrl } from '../../utils/imageUpload';
 import {
@@ -39,10 +40,10 @@ import { PWAInstallButton } from '../Common/PWAInstallButton';
 import { LegalHelpModal, LegalHelpTab } from '../Common/LegalHelpModal';
 import { CompactNetworkBadge } from '../Common/NetworkStatusIndicator';
 
-type TabMode = 'teacher_login' | 'student_login' | 'teacher_signup' | 'student_signup';
+type TabMode = 'teacher_login' | 'student_login' | 'parent_login' | 'teacher_signup' | 'student_signup';
 
 interface LoginViewProps {
-  initialRole?: 'TEACHER' | 'STUDENT';
+  initialRole?: 'TEACHER' | 'STUDENT' | 'PARENT';
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
@@ -50,6 +51,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
     loginTeacher,
     signupTeacher,
     loginStudent,
+    loginParent,
+    loginDemo,
     authError,
     clearAuthError,
   } = useAuth();
@@ -63,7 +66,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
   };
 
   const [tab, setTab] = useState<TabMode>(
-    initialRole === 'STUDENT' ? 'student_login' : 'teacher_login'
+    initialRole === 'STUDENT'
+      ? 'student_login'
+      : initialRole === 'PARENT'
+      ? 'parent_login'
+      : 'teacher_login'
   );
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -74,6 +81,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
     clearAuthError();
   };
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<'TEACHER' | 'STUDENT' | 'PARENT' | null>(null);
   const [resetMode, setResetMode] = useState(false);
 
   // Faculty Security Passcode Gate state
@@ -168,6 +176,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
       setError(
         tab === 'teacher_login'
           ? 'Please enter your Teacher ID or registered email address.'
+          : tab === 'parent_login'
+          ? 'Please enter Student ID, parent phone number, or email.'
           : 'Please enter your Student ID or registered email address.'
       );
       return;
@@ -187,11 +197,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
         await loginTeacher(cleanId, password);
       } else if (tab === 'student_login') {
         await loginStudent(cleanId, password);
+      } else if (tab === 'parent_login') {
+        await loginParent(cleanId, password);
       }
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async (demoRole: 'TEACHER' | 'STUDENT' | 'PARENT') => {
+    clearAllErrors();
+    setDemoLoading(demoRole);
+    try {
+      await loginDemo(demoRole);
+    } catch (err: any) {
+      setError(err.message || 'Failed to launch live demo workspace.');
+    } finally {
+      setDemoLoading(null);
     }
   };
 
@@ -408,83 +432,104 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
         <div className="lg:col-span-6">
           <div className="glass-modal text-slate-900 rounded-3xl overflow-hidden anim-modal-enter">
             {/* Role / Auth Navigation Tabs */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 bg-white/30 backdrop-blur-md p-1.5 border-b border-white/70 text-xs font-semibold text-center gap-1">
-              <button
-                id="tab-teacher-login"
-                type="button"
-                onClick={() => {
-                  setTab('teacher_login');
-                  clearAllErrors();
-                }}
-                className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  tab === 'teacher_login'
-                    ? 'glass-jewel-indigo text-white font-bold'
-                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Teacher Login</span>
-              </button>
+            <div className="bg-white/30 backdrop-blur-md p-1.5 border-b border-white/70 text-xs font-semibold text-center space-y-1">
+              <div className="grid grid-cols-3 gap-1">
+                <button
+                  id="tab-teacher-login"
+                  type="button"
+                  onClick={() => {
+                    setTab('teacher_login');
+                    clearAllErrors();
+                  }}
+                  className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'teacher_login'
+                      ? 'glass-jewel-indigo text-white font-bold'
+                      : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Teacher Login</span>
+                </button>
 
-              <button
-                id="tab-student-login"
-                type="button"
-                onClick={() => {
-                  setTab('student_login');
-                  clearAllErrors();
-                }}
-                className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  tab === 'student_login'
-                    ? 'glass-jewel-emerald text-white font-bold'
-                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Student Login</span>
-              </button>
+                <button
+                  id="tab-student-login"
+                  type="button"
+                  onClick={() => {
+                    setTab('student_login');
+                    clearAllErrors();
+                  }}
+                  className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'student_login'
+                      ? 'glass-jewel-emerald text-white font-bold'
+                      : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Student Login</span>
+                </button>
 
-              <button
-                id="tab-teacher-signup"
-                type="button"
-                onClick={() => {
-                  setTab('teacher_signup');
-                  clearAllErrors();
-                }}
-                className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  tab === 'teacher_signup'
-                    ? 'glass-jewel-indigo text-white font-bold'
-                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Teacher Sign Up</span>
-                {!isPasscodeUnlocked ? (
-                  <span title="Protected by Faculty Security Passcode">
-                    <Lock className={`w-3 h-3 shrink-0 ${tab === 'teacher_signup' ? 'text-amber-200' : 'text-amber-600'}`} />
-                  </span>
-                ) : (
-                  <span title="Faculty Passcode Verified">
-                    <CheckCircle2 className={`w-3 h-3 shrink-0 ${tab === 'teacher_signup' ? 'text-emerald-200' : 'text-emerald-600'}`} />
-                  </span>
-                )}
-              </button>
+                <button
+                  id="tab-parent-login"
+                  type="button"
+                  onClick={() => {
+                    setTab('parent_login');
+                    clearAllErrors();
+                  }}
+                  className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'parent_login'
+                      ? 'glass-jewel-emerald text-white font-bold'
+                      : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
+                  }`}
+                >
+                  <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Parent Portal</span>
+                </button>
+              </div>
 
-              <button
-                id="tab-student-signup"
-                type="button"
-                onClick={() => {
-                  setTab('student_signup');
-                  clearAllErrors();
-                }}
-                className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  tab === 'student_signup'
-                    ? 'glass-jewel-emerald text-white font-bold'
-                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
-                }`}
-              >
-                <BookCheck className="w-3.5 h-3.5" />
-                <span>Student Sign Up</span>
-              </button>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  id="tab-teacher-signup"
+                  type="button"
+                  onClick={() => {
+                    setTab('teacher_signup');
+                    clearAllErrors();
+                  }}
+                  className={`py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'teacher_signup'
+                      ? 'glass-jewel-indigo text-white font-bold'
+                      : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  <span>Teacher Sign Up</span>
+                  {!isPasscodeUnlocked ? (
+                    <span title="Protected by Faculty Security Passcode">
+                      <Lock className={`w-3 h-3 shrink-0 ${tab === 'teacher_signup' ? 'text-amber-200' : 'text-amber-600'}`} />
+                    </span>
+                  ) : (
+                    <span title="Faculty Passcode Verified">
+                      <CheckCircle2 className={`w-3 h-3 shrink-0 ${tab === 'teacher_signup' ? 'text-emerald-200' : 'text-emerald-600'}`} />
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  id="tab-student-signup"
+                  type="button"
+                  onClick={() => {
+                    setTab('student_signup');
+                    clearAllErrors();
+                  }}
+                  className={`py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'student_signup'
+                      ? 'glass-jewel-emerald text-white font-bold'
+                      : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
+                  }`}
+                >
+                  <BookCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Student Access</span>
+                </button>
+              </div>
             </div>
 
             <div key={`${tab}-${isPasscodeUnlocked ? 'u' : 'l'}`} className="p-4 sm:p-8 tab-transition-enter">
@@ -638,6 +683,67 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                     className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-sm shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {loading ? 'Authenticating...' : 'Sign In as Student'}
+                  </button>
+                </form>
+              )}
+
+              {/* 2B. PARENT PORTAL LOGIN FORM */}
+              {tab === 'parent_login' && (
+                <form id="parent-login-form" noValidate onSubmit={handleLogin} className="space-y-4">
+                  <div className="mb-2">
+                    <h2 className="text-xl font-bold text-slate-900">Parent / Guardian Portal</h2>
+                    <p className="text-slate-500 text-xs mt-0.5">
+                      Sign in with your child&apos;s Student ID, your registered phone number, or email alongside your ward&apos;s portal password.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                      Student ID, Parent Phone, or Email
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="parent-login-id"
+                        type="text"
+                        required
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        placeholder="e.g. STU-2026-00001 or +919876543210"
+                        className="w-full pl-3 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+                      />
+                      <HeartHandshake className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                      Ward Portal Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="parent-login-password"
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter password"
+                        className="w-full pl-3 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+                      />
+                      <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-emerald-50/80 rounded-lg border border-emerald-200/70 text-xs text-emerald-900">
+                    <strong>Family View:</strong> If multiple siblings share the same guardian phone or email, you can switch between them with one tap after signing in.
+                  </div>
+
+                  <button
+                    id="parent-login-submit"
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3 px-4 glass-jewel-emerald text-white rounded-xl font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {loading ? 'Authenticating...' : 'Sign In as Parent / Guardian'}
                   </button>
                 </form>
               )}
@@ -930,139 +1036,141 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                             className="w-full flex items-center justify-between text-xs font-semibold text-indigo-700 hover:text-indigo-900 py-1 cursor-pointer"
                           >
                             <span>Add Timings, Contact &amp; Campus Address</span>
-                            {showExtraSchoolDetails ? (
-                              <ChevronUp className="w-4 h-4" />
-                            ) : (
-                              <ChevronDown className="w-4 h-4" />
-                            )}
+                            <ChevronDown
+                              className={`w-4 h-4 transition-transform duration-300 ${
+                                showExtraSchoolDetails ? 'rotate-180' : ''
+                              }`}
+                            />
                           </button>
 
-                          {showExtraSchoolDetails && (
-                            <div className="mt-2 space-y-2.5 pt-2 border-t border-indigo-100">
-                              <div className="grid sm:grid-cols-2 gap-2.5">
+                          <div className="glass-accordion" data-expanded={showExtraSchoolDetails}>
+                            <div className="glass-accordion-inner">
+                              <div className="mt-2 space-y-2.5 pt-2 border-t border-indigo-100">
+                                <div className="grid sm:grid-cols-2 gap-2.5">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Motto / Tagline
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={schoolTagline}
+                                      onChange={(e) => setSchoolTagline(e.target.value)}
+                                      placeholder="e.g. Knowledge & Excellence"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Campus / Batch Timings
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={schoolTimings}
+                                      onChange={(e) => setSchoolTimings(e.target.value)}
+                                      placeholder="e.g. 8:00 AM – 2:30 PM"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Official Phone
+                                    </label>
+                                    <input
+                                      type="tel"
+                                      value={schoolContactPhone}
+                                      onChange={(e) => setSchoolContactPhone(e.target.value)}
+                                      placeholder="+91 98765 43210"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Official Email
+                                    </label>
+                                    <input
+                                      type="email"
+                                      value={schoolContactEmail}
+                                      onChange={(e) => setSchoolContactEmail(e.target.value)}
+                                      placeholder="office@school.edu"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Affiliation / Registration No.
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={affiliationNumber}
+                                      onChange={(e) => setAffiliationNumber(e.target.value)}
+                                      placeholder="e.g. CBSE-2730194"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Established Year
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={establishedYear}
+                                      onChange={(e) => setEstablishedYear(e.target.value)}
+                                      placeholder="e.g. 2005"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      Website
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={schoolWebsite}
+                                      onChange={(e) => setSchoolWebsite(e.target.value)}
+                                      placeholder="https://yourschool.edu"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                      City &amp; State
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={cityState}
+                                      onChange={(e) => setCityState(e.target.value)}
+                                      placeholder="e.g. Lucknow, UP"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                    />
+                                  </div>
+                                </div>
                                 <div>
                                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Motto / Tagline
+                                    Campus Street Address
                                   </label>
                                   <input
                                     type="text"
-                                    value={schoolTagline}
-                                    onChange={(e) => setSchoolTagline(e.target.value)}
-                                    placeholder="e.g. Knowledge & Excellence"
+                                    value={campusAddress}
+                                    onChange={(e) => setCampusAddress(e.target.value)}
+                                    placeholder="e.g. Plot 14, Sector 8"
                                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
                                   />
                                 </div>
                                 <div>
                                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Campus / Batch Timings
+                                    About Institution
                                   </label>
-                                  <input
-                                    type="text"
-                                    value={schoolTimings}
-                                    onChange={(e) => setSchoolTimings(e.target.value)}
-                                    placeholder="e.g. 8:00 AM – 2:30 PM"
+                                  <textarea
+                                    rows={2}
+                                    value={aboutSchool}
+                                    onChange={(e) => setAboutSchool(e.target.value)}
+                                    placeholder="Brief summary of courses, facilities, or classes..."
                                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
                                   />
                                 </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Official Phone
-                                  </label>
-                                  <input
-                                    type="tel"
-                                    value={schoolContactPhone}
-                                    onChange={(e) => setSchoolContactPhone(e.target.value)}
-                                    placeholder="+91 98765 43210"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Official Email
-                                  </label>
-                                  <input
-                                    type="email"
-                                    value={schoolContactEmail}
-                                    onChange={(e) => setSchoolContactEmail(e.target.value)}
-                                    placeholder="office@school.edu"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Affiliation / Registration No.
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={affiliationNumber}
-                                    onChange={(e) => setAffiliationNumber(e.target.value)}
-                                    placeholder="e.g. CBSE-2730194"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Established Year
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={establishedYear}
-                                    onChange={(e) => setEstablishedYear(e.target.value)}
-                                    placeholder="e.g. 2005"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Website
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={schoolWebsite}
-                                    onChange={(e) => setSchoolWebsite(e.target.value)}
-                                    placeholder="https://yourschool.edu"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    City &amp; State
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={cityState}
-                                    onChange={(e) => setCityState(e.target.value)}
-                                    placeholder="e.g. Lucknow, UP"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                  Campus Street Address
-                                </label>
-                                <input
-                                  type="text"
-                                  value={campusAddress}
-                                  onChange={(e) => setCampusAddress(e.target.value)}
-                                  placeholder="e.g. Plot 14, Sector 8"
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                  About Institution
-                                </label>
-                                <textarea
-                                  rows={2}
-                                  value={aboutSchool}
-                                  onChange={(e) => setAboutSchool(e.target.value)}
-                                  placeholder="Brief summary of courses, facilities, or classes..."
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                />
                               </div>
                             </div>
-                          )}
+                          </div>
                         </div>
 
                         <p className="text-[11px] text-indigo-900 flex items-center gap-1">
@@ -1238,6 +1346,51 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                   </button>
                 </div>
               )}
+
+              {/* One-Click Interactive Live Demo Launch Strip */}
+              <div className="mt-6 pt-5 border-t border-white/75 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+                    <Play className="w-3.5 h-3.5 text-indigo-600 fill-indigo-600" />
+                    Explore Interactive Live Demo
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-600">
+                    Instant 1-click access · No registration required
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button
+                    id="btn-demo-teacher"
+                    type="button"
+                    disabled={demoLoading !== null}
+                    onClick={() => handleDemoLogin('TEACHER')}
+                    className="py-2.5 px-3 rounded-xl glass-jewel-indigo text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-all"
+                  >
+                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>{demoLoading === 'TEACHER' ? 'Opening...' : 'Demo Teacher'}</span>
+                  </button>
+                  <button
+                    id="btn-demo-student"
+                    type="button"
+                    disabled={demoLoading !== null}
+                    onClick={() => handleDemoLogin('STUDENT')}
+                    className="py-2.5 px-3 rounded-xl glass-jewel-emerald text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-all"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                    <span>{demoLoading === 'STUDENT' ? 'Opening...' : 'Demo Student'}</span>
+                  </button>
+                  <button
+                    id="btn-demo-parent"
+                    type="button"
+                    disabled={demoLoading !== null}
+                    onClick={() => handleDemoLogin('PARENT')}
+                    className="py-2.5 px-3 rounded-xl glass-pill text-slate-900 hover:bg-white/85 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-all"
+                  >
+                    <HeartHandshake className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>{demoLoading === 'PARENT' ? 'Opening...' : 'Demo Parent'}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

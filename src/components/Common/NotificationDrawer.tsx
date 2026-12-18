@@ -5,6 +5,7 @@ import { Bell, Check, X, BookOpen, FileCheck2, HelpCircle, Megaphone, Award, Mes
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminUser } from '../../utils/rbac';
 import { useAnimatedPresence, ListSkeleton } from './AnimatedModal';
+import { emitToast } from './ToastContext';
 
 interface NotificationDrawerProps {
   isOpen?: boolean;
@@ -78,8 +79,18 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       await api.markAllNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       window.dispatchEvent(new Event('academiq:notifications-updated'));
+      emitToast({
+        title: 'All Caught Up',
+        message: 'All notifications have been marked as read.',
+        variant: 'success',
+      });
     } catch (err) {
       console.error(err);
+      emitToast({
+        title: 'Update Failed',
+        message: 'Could not mark notifications as read.',
+        variant: 'error',
+      });
     }
   };
 
@@ -167,37 +178,39 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           {loading ? (
             <ListSkeleton rows={4} />
           ) : notifications.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-600">
+            <div className="p-8 text-center text-xs text-slate-600 content-reveal">
               <Bell className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50 soft-float" />
               <span>No notifications right now.</span>
             </div>
           ) : (
-            notifications.map((item, idx) => (
-              <div
-                key={item.id}
-                style={{ '--stagger-i': Math.min(idx, 8) } as React.CSSProperties}
-                onClick={() => handleMarkAsRead(item.id, item)}
-                className={`p-3 text-xs transition-colors flex items-start gap-3 cursor-pointer stagger-item ${
-                  item.is_read ? 'hover:bg-white/45' : 'bg-indigo-500/12 hover:bg-indigo-500/18 font-medium'
-                }`}
-              >
-                <div className="mt-0.5 p-1.5 rounded-lg glass-pill shrink-0">
-                  {getIcon(item.type)}
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-semibold text-slate-900">{item.title}</h4>
-                    <span className="text-[10px] text-slate-400">
-                      {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
+            <div className="divide-y divide-white/55 content-reveal">
+              {notifications.map((item, idx) => (
+                <div
+                  key={item.id}
+                  style={{ '--stagger-i': Math.min(idx, 8) } as React.CSSProperties}
+                  onClick={() => handleMarkAsRead(item.id, item)}
+                  className={`p-3 text-xs transition-colors flex items-start gap-3 cursor-pointer stagger-item list-row-interactive ${
+                    item.is_read ? 'hover:bg-white/45' : 'bg-indigo-500/12 hover:bg-indigo-500/18 font-medium'
+                  }`}
+                >
+                  <div className="mt-0.5 p-1.5 rounded-lg glass-pill shrink-0">
+                    {getIcon(item.type)}
                   </div>
-                  <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">{item.message}</p>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-slate-900">{item.title}</h4>
+                      <span className="text-[10px] text-slate-400">
+                        {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">{item.message}</p>
+                  </div>
+                  {!item.is_read && (
+                    <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1.5" />
+                  )}
                 </div>
-                {!item.is_read && (
-                  <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1.5" />
-                )}
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       </div>

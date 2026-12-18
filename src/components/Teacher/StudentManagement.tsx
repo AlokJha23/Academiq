@@ -84,6 +84,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
     batch_name: 'Morning Batch',
     parent_name: '',
     parent_phone: '',
+    parent_email: '',
     email: '',
     dob: '2009-04-15',
     address: '',
@@ -154,6 +155,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
         batch_name: 'Morning Batch',
         parent_name: '',
         parent_phone: '',
+        parent_email: '',
         email: '',
         dob: '2009-04-15',
         address: '',
@@ -704,7 +706,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Student Email Address
@@ -714,7 +716,21 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="marcus@example.com"
+                    placeholder="student@school.edu"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Parent Email (Optional)
+                  </label>
+                  <input
+                    id="add-student-parent-email"
+                    type="email"
+                    value={formData.parent_email}
+                    onChange={(e) => setFormData({ ...formData, parent_email: e.target.value })}
+                    placeholder="parent@example.com"
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -1062,6 +1078,10 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                     <div>
                       <span className="text-[10px] font-bold text-slate-400 uppercase block">Parent Phone</span>
                       <p className="font-semibold text-slate-800">{detailStudent.parent_phone || 'Not provided'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Parent Email</span>
+                      <p className="font-semibold text-slate-800 truncate">{detailStudent.parent_email || 'Not provided'}</p>
                     </div>
                     <div className="sm:col-span-2 lg:col-span-3 p-3 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2">
                       <div>

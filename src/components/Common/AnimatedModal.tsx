@@ -95,14 +95,16 @@ export const AnimatedOverlay: React.FC<AnimatedOverlayProps> = ({
 
   if (!mounted) return null;
 
+  const isBottomSheet = variant === 'bottom-sheet';
+
   const isEntering = stage === 'enter';
   const backdropAnim = isEntering ? 'anim-backdrop-enter' : 'anim-backdrop-exit';
   const panelAnim = (() => {
     if (variant === 'drawer-top-right') {
       return isEntering ? 'anim-drawer-topright-enter' : 'anim-drawer-topright-exit';
     }
-    if (variant === 'bottom-sheet') {
-      return isEntering ? 'anim-drawer-bottom-enter' : 'anim-drawer-bottom-exit';
+    if (isBottomSheet) {
+      return isEntering ? 'anim-sheet-enter' : 'anim-sheet-exit';
     }
     return isEntering ? 'anim-modal-enter' : 'anim-modal-exit';
   })();
@@ -119,12 +121,18 @@ export const AnimatedOverlay: React.FC<AnimatedOverlayProps> = ({
         }
       }}
       className={`academiq-glass-shell fixed inset-0 ${zIndexClass} flex ${
-        alignTop ? 'items-start pt-16 sm:pt-20' : 'items-center'
-      } justify-center p-3 sm:p-4 ${allowOverflowY ? 'overflow-y-auto' : ''} ${backdropClassName} ${backdropAnim}`}
+        isBottomSheet
+          ? 'items-end sm:items-center p-0 sm:p-4'
+          : alignTop
+          ? 'items-start pt-16 sm:pt-20 p-3 sm:p-4'
+          : 'items-center p-3 sm:p-4'
+      } justify-center ${allowOverflowY ? 'overflow-y-auto' : ''} ${backdropClassName} ${backdropAnim}`}
     >
       <div
         data-anim-panel-stage={stage}
-        className={`${panelAnim} ${panelClassName}`}
+        className={`${panelAnim} ${
+          isBottomSheet ? 'w-full sm:w-auto max-h-[88vh] rounded-t-3xl sm:rounded-3xl' : ''
+        } ${panelClassName}`}
       >
         {children}
       </div>

@@ -15,8 +15,12 @@ import {
   CalendarCheck,
   BookOpenCheck,
   AlertCircle,
+  MessageCircle,
+  ExternalLink,
+  Search,
 } from 'lucide-react';
 import { AnimatedOverlay, useAnimatedPresenceValue, WorkspaceSkeleton } from './AnimatedModal';
+import { emitToast } from './ToastContext';
 
 interface ParentReportHubProps {
   mode: 'teacher' | 'student';
@@ -28,6 +32,7 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
 
   // Teacher state
   const [classFilter, setClassFilter] = useState('All Classes');
+  const [searchQuery, setSearchQuery] = useState('');
   const [reports, setReports] = useState<any[]>([]);
   const [schoolInfo, setSchoolInfo] = useState<any>({});
 
@@ -100,11 +105,47 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
       recent_marks: rep.recent_marks || [],
       recent_tests: rep.recent_tests || [],
     });
+    emitToast({
+      title: 'Weekly PDF Downloaded',
+      message: `Saved progress report for ${rep.student_name}.`,
+      variant: 'success',
+    });
+  };
+
+  const buildWhatsAppSummaryText = (rep: any, noteText?: string) => {
+    const schoolTitle = schoolInfo.academy_name || 'Academiq Campus';
+    return [
+      `*${schoolTitle} — Weekly Progress Update*`,
+      `Student: *${rep.student_name}* (${rep.class_name} - Sec ${rep.section}, Roll #${rep.roll_number})`,
+      `Dear ${rep.parent_name || 'Parent'}, here is this week's summary:`,
+      `• Attendance: *${rep.attendance_percentage}%* (7d: ${rep.weekly_present}/${rep.weekly_total})`,
+      `• Homework: *${rep.assignments_completed}/${rep.assignments_total}* submitted`,
+      `• Exam Marks Avg: *${rep.avg_marks_percentage}%*`,
+      `• CBT Test Avg: *${rep.cbt_avg_percentage}%*${rep.latest_rank ? ` (Rank #${rep.latest_rank})` : ''}`,
+      noteText && noteText.trim() ? `\nTeacher Note: ${noteText.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const getWhatsAppUrl = (rep: any, noteText?: string) => {
+    const msg = encodeURIComponent(buildWhatsAppSummaryText(rep, noteText));
+    const digits = String(rep.parent_phone || '').replace(/\D+/g, '');
+    return digits.length >= 7
+      ? `https://wa.me/${digits}?text=${msg}`
+      : `https://api.whatsapp.com/send?text=${msg}`;
+  };
+
+  const getMailtoUrl = (rep: any, emailTo: string, noteText?: string) => {
+    const schoolTitle = schoolInfo.academy_name || 'Academiq Campus';
+    const subject = encodeURIComponent(`[${schoolTitle}] Weekly Progress Report: ${rep.student_name}`);
+    const body = encodeURIComponent(buildWhatsAppSummaryText(rep, noteText).replace(/\*/g, ''));
+    return `mailto:${encodeURIComponent(emailTo || '')}?subject=${subject}&body=${body}`;
   };
 
   const handleOpenEmailModal = (rep: any) => {
     setEmailModalStudent(rep);
-    setParentEmail(rep.student_email || '');
+    setParentEmail(rep.parent_email || rep.student_email || '');
     setCustomNote('');
     setEmailResult(null);
     setCopiedSummary(false);
@@ -121,8 +162,20 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
         custom_note: customNote.trim() || undefined,
       });
       setEmailResult(res);
+      emitToast({
+        title: res?.status === 'sent' ? 'Email Dispatched' : 'Summary Prepared',
+        message:
+          res?.status === 'sent'
+            ? `Weekly summary sent to ${res.recipient}.`
+            : 'Email provider not configured — summary text ready to copy or share.',
+        variant: res?.status === 'sent' ? 'success' : 'info',
+      });
     } catch (err: any) {
-      alert(err.message || 'Unable to send weekly summary email.');
+      emitToast({
+        title: 'Email Dispatch Failed',
+        message: err?.message || 'Unable to send weekly summary email.',
+        variant: 'error',
+      });
     } finally {
       setSendingEmail(false);
     }
@@ -132,6 +185,11 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedSummary(true);
+      emitToast({
+        title: 'Copied to Clipboard',
+        message: 'Weekly progress text copied.',
+        variant: 'success',
+      });
       setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
       // ignore
@@ -160,15 +218,15 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
     }
 
     return (
-      <div className="space-y-6">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="space-y-6 content-reveal">
+        <div className="glass-panel p-5 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {studentSummary.school_logo && (
               <img
                 src={studentSummary.school_logo}
                 alt={studentSummary.school_name}
                 referrerPolicy="no-referrer"
-                className="w-11 h-11 rounded-xl object-contain border border-slate-200 p-1 bg-white"
+                className="w-11 h-11 rounded-xl object-contain border border-white/80 p-1 bg-white/90"
               />
             )}
             <div>
@@ -178,7 +236,7 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
               <h1 className="text-lg font-bold text-slate-900">
                 {studentSummary.student_name} ({studentSummary.class_name} Sec {studentSummary.section})
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 {studentSummary.school_name} • Guardian: {studentSummary.parent_name} • Roll #{studentSummary.roll_number}
               </p>
             </div>
@@ -186,8 +244,15 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
 
           <button
             type="button"
-            onClick={() => generateParentWeeklySummaryPDF(studentSummary)}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
+            onClick={async () => {
+              await generateParentWeeklySummaryPDF(studentSummary);
+              emitToast({
+                title: 'Weekly PDF Downloaded',
+                message: `Saved progress report for ${studentSummary.student_name}.`,
+                variant: 'success',
+              });
+            }}
+            className="px-4 py-2.5 glass-jewel-indigo text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Download Parent Report PDF</span>
@@ -307,96 +372,145 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
   }
 
   // TEACHER MODE
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredReports = normalizedQuery
+    ? reports.filter((r) =>
+        `${r.student_name || ''} ${r.parent_name || ''} ${r.roll_number || ''} ${r.class_name || ''}`
+          .toLowerCase()
+          .includes(normalizedQuery)
+      )
+    : reports;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 content-reveal">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-indigo-600" />
             <span>Parent Weekly Reports & Email Dispatch</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             Generate weekly academic, attendance, and CBT rank summaries for parents or dispatch via email.
           </p>
         </div>
 
-        <select
-          value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value)}
-          className="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
-        >
-          <option value="All Classes">All Classes</option>
-          {ALL_CLASSES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="glass-search-expand w-44 sm:w-48 focus-within:w-64 sm:focus-within:w-72 rounded-xl border border-white/75 bg-white/55 px-3 py-1.5 flex items-center gap-2">
+            <Search className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search student or parent..."
+              aria-label="Filter student reports"
+              className="no-glass w-full text-xs text-slate-900 placeholder-slate-500 bg-transparent focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear report filter"
+                className="text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            className="px-3.5 py-2 glass-input rounded-xl text-xs font-semibold text-slate-800"
+          >
+            <option value="All Classes">All Classes</option>
+            {ALL_CLASSES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {reports.length === 0 ? (
-        <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-400">
-          No active students found for this class filter.
+      {filteredReports.length === 0 ? (
+        <div className="p-8 glass-panel rounded-3xl text-center text-xs text-slate-600">
+          {searchQuery
+            ? `No students matched "${searchQuery}".`
+            : 'No active students found for this class filter.'}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="glass-panel rounded-3xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+              <thead className="border-b border-white/60 text-slate-700">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Student & Parent</th>
                   <th className="px-4 py-3 font-semibold">Attendance</th>
                   <th className="px-4 py-3 font-semibold">Homework</th>
                   <th className="px-4 py-3 font-semibold">Marks Avg</th>
                   <th className="px-4 py-3 font-semibold">CBT / Rank</th>
-                  <th className="px-4 py-3 font-semibold text-right">Parent Actions</th>
+                  <th className="px-4 py-3 font-semibold text-right">One-Tap Parent Updates</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {reports.map((rep) => (
-                  <tr key={rep.student_doc_id} className="hover:bg-slate-50">
+              <tbody className="divide-y divide-white/50">
+                {filteredReports.map((rep, idx) => (
+                  <tr
+                    key={rep.student_doc_id}
+                    style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
+                    className="stagger-item list-row-interactive hover:bg-white/40"
+                  >
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900">{rep.student_name}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-600">
                         {rep.class_name} Sec {rep.section} • Roll #{rep.roll_number} • Parent:{' '}
-                        {rep.parent_name}
+                        {rep.parent_name} {rep.parent_phone ? `(${rep.parent_phone})` : ''}
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-bold text-slate-900">{rep.attendance_percentage}%</span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-slate-600">
                         7d: {rep.weekly_present}/{rep.weekly_total}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-700">
                       {rep.assignments_completed}/{rep.assignments_total}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-indigo-700">
+                    <td className="px-4 py-3 font-semibold text-indigo-800">
                       {rep.avg_marks_percentage}%
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-bold text-emerald-700">{rep.cbt_avg_percentage}%</span>
+                      <span className="font-bold text-emerald-800">{rep.cbt_avg_percentage}%</span>
                       {rep.latest_rank ? (
-                        <span className="block text-[11px] text-slate-500">Rank #{rep.latest_rank}</span>
+                        <span className="block text-[11px] text-slate-600">Rank #{rep.latest_rank}</span>
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadTeacherReport(rep)}
-                          className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-semibold flex items-center gap-1 cursor-pointer"
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <a
+                          href={getWhatsAppUrl(rep)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1.5 glass-jewel-emerald text-white rounded-xl font-semibold flex items-center gap-1 cursor-pointer"
+                          title={rep.parent_phone ? `Send WhatsApp to ${rep.parent_phone}` : 'Share on WhatsApp'}
                         >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>PDF</span>
-                        </button>
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>WhatsApp</span>
+                        </a>
                         <button
                           type="button"
                           onClick={() => handleOpenEmailModal(rep)}
-                          className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1.5 glass-jewel-indigo text-white rounded-xl font-semibold flex items-center gap-1 cursor-pointer"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          <span>Send / Share</span>
+                          <span>Email</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadTeacherReport(rep)}
+                          className="px-2.5 py-1.5 glass-pill text-slate-800 rounded-xl font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>PDF</span>
                         </button>
                       </div>
                     </td>
@@ -408,17 +522,17 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
         </div>
       )}
 
-      {/* Email / Preview Dispatch Modal */}
+      {/* Email / WhatsApp Dispatch Modal */}
       <AnimatedOverlay
         open={Boolean(emailModalStudent)}
         onClose={() => setEmailModalStudent(null)}
-        backdropClassName="bg-slate-900/75 backdrop-blur-xs"
+        backdropClassName="bg-slate-900/25 backdrop-blur-md"
         panelClassName="w-full max-w-lg"
         ariaLabel="Send Weekly Progress Summary"
       >
         {emailModalPresence.value && (
-          <div className="w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <div className="w-full glass-modal rounded-3xl overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-white/60 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
                   Send Weekly Progress Summary — {emailModalPresence.value.student_name}
@@ -499,22 +613,43 @@ export const ParentReportHub: React.FC<ParentReportHubProps> = ({ mode }) => {
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEmailModalStudent(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  disabled={sendingEmail}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
-                >
-                  {sendingEmail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                  <span>{sendingEmail ? 'Processing...' : 'Send / Generate Summary'}</span>
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <a
+                    href={getWhatsAppUrl(emailModalPresence.value, customNote)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-2 glass-jewel-emerald text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>One-Tap WhatsApp</span>
+                  </a>
+                  <a
+                    href={getMailtoUrl(emailModalPresence.value, parentEmail, customNote)}
+                    className="px-3 py-2 glass-pill text-slate-800 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Mail App</span>
+                  </a>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEmailModalStudent(null)}
+                    className="px-3.5 py-2 text-xs font-semibold text-slate-700 glass-pill rounded-xl cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sendingEmail}
+                    className="px-4 py-2 glass-jewel-indigo disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {sendingEmail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                    <span>{sendingEmail ? 'Sending...' : 'Send Email'}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

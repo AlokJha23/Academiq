@@ -113,7 +113,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         id="global-search-modal-card"
         className="w-full glass-modal rounded-3xl overflow-hidden"
       >
-        <div className="p-4 border-b border-white/70 flex items-center gap-3 bg-white/30">
+        <div className="p-4 border-b border-white/70 flex items-center gap-3 bg-white/30 glass-search-expand">
           <Search className="w-5 h-5 text-slate-600 shrink-0" />
           <input
             ref={inputRef}
@@ -146,18 +146,18 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {loading ? (
             <ListSkeleton rows={3} compact />
           ) : query && results.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-600">
+            <div className="p-8 text-center text-xs text-slate-600 content-reveal">
               No matching records found for "{query}"
             </div>
           ) : results.length > 0 ? (
-            <div className="space-y-1">
+            <div className="space-y-1 content-reveal">
               {results.map((item, idx) => (
                 <button
                   key={`${item.type}-${item.id}`}
                   type="button"
                   style={{ '--stagger-i': Math.min(idx, 8) } as React.CSSProperties}
                   onClick={() => handleSelect(item)}
-                  className="w-full p-2.5 rounded-2xl hover:bg-white/60 text-left flex items-center justify-between transition-colors group cursor-pointer stagger-item"
+                  className="w-full p-2.5 rounded-2xl hover:bg-white/60 text-left flex items-center justify-between transition-colors group cursor-pointer stagger-item list-row-interactive"
                 >
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-xl glass-pill group-hover:bg-white">

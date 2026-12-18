@@ -2,6 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 import {
+  hasCloudSqlEnv,
+  loadSnapshotFromCloudSQL,
+  saveSnapshotToCloudSQL,
+  scheduleCloudSqlSync,
+} from './cloudSqlPersistence';
+import {
   User,
   TeacherProfile,
   StudentProfile,
@@ -158,8 +164,7 @@ function ensureDataDir() {
   }
 }
 
-// Save database to disk atomically with backup mirror
-export function saveDB() {
+function writeLocalMirror() {
   try {
     ensureDataDir();
     const serialized = JSON.stringify(db, null, 2);
@@ -173,6 +178,12 @@ export function saveDB() {
   } catch (err) {
     console.error('Failed to save database to disk:', err);
   }
+}
+
+// Save database atomically to disk and queue Cloud SQL PostgreSQL sync
+export function saveDB() {
+  writeLocalMirror();
+  scheduleCloudSqlSync(() => db);
 }
 
 function hydrateSchema(parsed: any): DatabaseSchema {
@@ -223,33 +234,84 @@ function seedInitialData() {
   console.log('Database initialized with clean schema.');
 }
 
-// Load DB from file or recover from backup before initializing empty
-export function initDB() {
+function scoreSchemaRichness(s: DatabaseSchema | null): number {
+  if (!s) return -1;
+  return (
+    (s.users?.length || 0) * 10 +
+    (s.teachers?.length || 0) * 10 +
+    (s.students?.length || 0) * 5 +
+    (s.classes?.length || 0) * 2 +
+    (s.marks?.length || 0) +
+    (s.attendance?.length || 0)
+  );
+}
+
+let cloudSqlHydrated = false;
+
+export function isCloudSqlActive(): boolean {
+  return cloudSqlHydrated && hasCloudSqlEnv();
+}
+
+// Load DB from Cloud SQL PostgreSQL and local disk, choosing the richest non-empty snapshot
+export async function initDB(): Promise<void> {
   ensureDataDir();
+
+  let localSchema: DatabaseSchema | null = null;
   if (fs.existsSync(DB_FILE)) {
     try {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
-      db = hydrateSchema(JSON.parse(data));
-      console.log('Database successfully loaded from file.');
-      return;
+      localSchema = hydrateSchema(JSON.parse(data));
     } catch (err) {
       console.error('Failed to parse primary database file. Checking backup...', err);
     }
   }
-
-  if (fs.existsSync(DB_BACKUP_FILE)) {
+  if (!localSchema && fs.existsSync(DB_BACKUP_FILE)) {
     try {
       const backupData = fs.readFileSync(DB_BACKUP_FILE, 'utf-8');
-      db = hydrateSchema(JSON.parse(backupData));
-      saveDB();
-      console.log('Database recovered cleanly from backup file.');
-      return;
+      localSchema = hydrateSchema(JSON.parse(backupData));
     } catch (backupErr) {
-      console.error('Backup database recovery failed. Initializing clean schema...', backupErr);
+      console.error('Backup database recovery failed:', backupErr);
     }
   }
 
+  let cloudSchema: DatabaseSchema | null = null;
+  if (hasCloudSqlEnv()) {
+    const res = await loadSnapshotFromCloudSQL();
+    if (res.data) {
+      cloudSchema = hydrateSchema(res.data);
+      cloudSqlHydrated = true;
+    }
+  }
+
+  const localScore = scoreSchemaRichness(localSchema);
+  const cloudScore = scoreSchemaRichness(cloudSchema);
+
+  if (cloudSchema && cloudScore >= localScore && cloudScore > 0) {
+    db = cloudSchema;
+    writeLocalMirror();
+    console.log('[DB] Hydrated database cleanly from Cloud SQL PostgreSQL.');
+    return;
+  }
+
+  if (localSchema) {
+    db = localSchema;
+    writeLocalMirror();
+    console.log('[DB] Database loaded from local disk.');
+    if (hasCloudSqlEnv() && (!cloudSchema || localScore > cloudScore)) {
+      const synced = await saveSnapshotToCloudSQL(db);
+      if (synced) {
+        cloudSqlHydrated = true;
+        console.log('[DB] Initialized Cloud SQL PostgreSQL snapshot from local database.');
+      }
+    }
+    return;
+  }
+
   seedInitialData();
+  if (hasCloudSqlEnv()) {
+    const synced = await saveSnapshotToCloudSQL(db);
+    if (synced) cloudSqlHydrated = true;
+  }
 }
 
 // Export database accessors

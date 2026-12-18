@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { useAnimatedPresence } from './AnimatedModal';
+import { emitToast } from './ToastContext';
 
 const CONSENT_STORAGE_KEY = 'academiq_cookie_consent_v1';
 
@@ -59,6 +60,13 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
     setAllowPreferences(preferencesAccepted);
     setVisible(false);
     setShowCustomize(false);
+    emitToast({
+      title: 'Storage Preferences Saved',
+      message: preferencesAccepted
+        ? 'Offline cache and interface preferences enabled.'
+        : 'Saved with essential offline storage only.',
+      variant: 'success',
+    });
   };
 
   if (!bannerAnim.mounted) return null;
@@ -98,30 +106,39 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
         </button>
       </div>
 
-      {showCustomize && (
-        <div className="mt-3 pt-2.5 border-t border-white/70 space-y-2 text-[11px]">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="font-semibold text-slate-900 block">Essential Offline Storage</span>
-              <span className="text-slate-600">Sign-in session, classes, notes &amp; encrypted backup</span>
+      <div className="glass-accordion" data-expanded={showCustomize}>
+        <div className="glass-accordion-inner">
+          <div className="mt-3 pt-2.5 border-t border-white/70 space-y-2.5 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="font-semibold text-slate-900 block">Essential Offline Storage</span>
+                <span className="text-slate-600">Sign-in session, classes, notes &amp; encrypted backup</span>
+              </div>
+              <span className="text-[10px] font-bold text-emerald-800">Always Active</span>
             </div>
-            <span className="text-[10px] font-bold text-emerald-800">Always Active</span>
-          </div>
 
-          <label className="flex items-center justify-between gap-2 cursor-pointer">
-            <div>
-              <span className="font-semibold text-slate-900 block">Interface Preferences</span>
-              <span className="text-slate-600">Remember chat sound, bookmarks &amp; view filters</span>
+            <div className="flex items-center justify-between gap-2">
+              <div
+                onClick={() => setAllowPreferences((v) => !v)}
+                className="cursor-pointer select-none"
+              >
+                <span className="font-semibold text-slate-900 block">Interface Preferences</span>
+                <span className="text-slate-600">Remember chat sound, bookmarks &amp; view filters</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={allowPreferences}
+                aria-label="Toggle interface preferences storage"
+                onClick={() => setAllowPreferences((v) => !v)}
+                className="glass-switch"
+              >
+                <span className="glass-switch-knob" />
+              </button>
             </div>
-            <input
-              type="checkbox"
-              checked={allowPreferences}
-              onChange={(e) => setAllowPreferences(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-indigo-600"
-            />
-          </label>
+          </div>
         </div>
-      )}
+      </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         <button

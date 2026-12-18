@@ -2,13 +2,14 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { initDB } from './server/db';
+import { initDB, isCloudSqlActive } from './server/db';
 import { authRouter } from './server/routes/authRoutes';
 import { teacherRouter } from './server/routes/teacherRoutes';
 import { studentRouter } from './server/routes/studentRoutes';
 import { commonRouter } from './server/routes/commonRoutes';
 import { chatbotRouter } from './server/routes/chatbotRoutes';
 import { superAdminRouter } from './server/routes/superAdminRoutes';
+import { parentRouter } from './server/routes/parentRoutes';
 import {
   injectRouteSeoIntoHtml,
   renderRobotsTxt,
@@ -31,9 +32,9 @@ async function startServer() {
   const PORT = 3000;
   app.set('trust proxy', 1);
 
-  // Initialize and seed database safely
+  // Initialize and hydrate database from Cloud SQL + local backup safely
   try {
-    initDB();
+    await initDB();
   } catch (dbErr) {
     console.error('Database initialization warning:', dbErr);
   }
@@ -84,6 +85,7 @@ async function startServer() {
       status: 'ok',
       timestamp: new Date().toISOString(),
       platform: 'Academiq Education Suite',
+      persistence: isCloudSqlActive() ? 'cloudsql+local' : 'local',
     });
   });
 
@@ -122,6 +124,7 @@ async function startServer() {
   app.use('/api/super-admin', superAdminRouter);
   app.use('/api/teacher', teacherRouter);
   app.use('/api/student', studentRouter);
+  app.use('/api/parent', parentRouter);
   app.use('/api', commonRouter);
 
   // 404 handler for unmatched API routes - guarantees API calls never fall through to Vite HTML

@@ -458,6 +458,7 @@ teacherRouter.post('/students', (req: AuthenticatedRequest, res: Response) => {
     phone,
     parent_name,
     parent_phone,
+    parent_email,
     dob,
     address,
     profile_photo,
@@ -537,6 +538,7 @@ teacherRouter.post('/students', (req: AuthenticatedRequest, res: Response) => {
     batch_name: resolvedBatch,
     parent_name: parent_name.trim(),
     parent_phone: parent_phone.trim(),
+    parent_email: parent_email ? String(parent_email).trim().toLowerCase() : undefined,
     dob: dob || undefined,
     address: address || undefined,
     emergency_contact: emergency_contact || undefined,
@@ -596,6 +598,7 @@ teacherRouter.put('/students/:id', (req: AuthenticatedRequest, res: Response) =>
     phone,
     parent_name,
     parent_phone,
+    parent_email,
     dob,
     address,
     emergency_contact,
@@ -639,6 +642,9 @@ teacherRouter.put('/students/:id', (req: AuthenticatedRequest, res: Response) =>
   }
   if (parent_name) student.parent_name = parent_name.trim();
   if (parent_phone) student.parent_phone = parent_phone.trim();
+  if (parent_email !== undefined) {
+    student.parent_email = String(parent_email).trim().toLowerCase() || undefined;
+  }
   if (dob !== undefined) student.dob = dob;
   if (address !== undefined) student.address = address;
   if (emergency_contact !== undefined) student.emergency_contact = emergency_contact;
@@ -3255,6 +3261,7 @@ function buildStudentWeeklySummary(student: StudentProfile, ws: ReturnType<typeo
     section: student.section,
     parent_name: student.parent_name || 'Guardian',
     parent_phone: student.parent_phone || '',
+    parent_email: student.parent_email || student.email || '',
     student_email: student.email || '',
     attendance_percentage: attendancePct,
     weekly_present: weeklyPresent,
@@ -3341,7 +3348,7 @@ teacherRouter.post(
 
     const summary = buildStudentWeeklySummary(student, ws);
     const recipient =
-      (parent_email && String(parent_email).trim()) || student.email || '';
+      (parent_email && String(parent_email).trim()) || student.parent_email || student.email || '';
 
     const subject = `[${ws.academyName}] Weekly Progress Report: ${summary.student_name} (${summary.class_name})`;
     const summaryText = [

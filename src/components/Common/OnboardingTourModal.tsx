@@ -169,10 +169,19 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
 }) => {
   const { language, t } = usePreferences();
   const [stepIdx, setStepIdx] = useState(0);
+  const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next');
 
   useEffect(() => {
-    if (open) setStepIdx(0);
+    if (open) {
+      setStepIdx(0);
+      setSlideDir('next');
+    }
   }, [open, role]);
+
+  const goToStep = (nextIdx: number) => {
+    setSlideDir(nextIdx >= stepIdx ? 'next' : 'prev');
+    setStepIdx(nextIdx);
+  };
 
   const steps = role === 'ADMIN' ? ADMIN_STEPS : role === 'TEACHER' ? TEACHER_STEPS : STUDENT_STEPS;
   const current = steps[stepIdx] || steps[0];
@@ -184,13 +193,18 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
       open={open}
       onClose={onClose}
       zIndexClass="z-[72]"
-      backdropClassName="bg-slate-950/65 backdrop-blur-md"
+      backdropClassName="bg-slate-950/60 backdrop-blur-md"
       panelClassName="w-full max-w-md"
       ariaLabel="Onboarding quick tour"
     >
       <div className="w-full glass-modal rounded-3xl overflow-hidden">
         {/* Step Hero Header */}
-        <div className={`bg-gradient-to-br ${current.accent} p-6 text-white relative`}>
+        <div
+          key={`hero-${stepIdx}`}
+          className={`bg-gradient-to-br ${current.accent} p-6 text-white relative ${
+            slideDir === 'next' ? 'slide-step-next' : 'slide-step-prev'
+          }`}
+        >
           <button
             type="button"
             onClick={onClose}
@@ -207,7 +221,7 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
             </span>
           </div>
 
-          <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mb-3 shadow-md">
             <Icon className="w-6 h-6 text-white" />
           </div>
 
@@ -217,26 +231,31 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
         </div>
 
         {/* Step Content */}
-        <div key={stepIdx} className="p-6 space-y-5 tab-transition-enter">
+        <div
+          key={`body-${stepIdx}`}
+          className={`p-6 space-y-5 ${
+            slideDir === 'next' ? 'slide-step-next' : 'slide-step-prev'
+          }`}
+        >
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
             {language === 'hi' ? current.descHi : current.descEn}
           </p>
 
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+          <div className="p-3 rounded-2xl bg-emerald-500/12 border border-emerald-400/40 text-emerald-900 text-xs font-medium flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" />
             <span>{language === 'hi' ? current.tipHi : current.tipEn}</span>
           </div>
 
-          {/* Progress Dots */}
+          {/* Morphing Progress Dots */}
           <div className="flex items-center justify-center gap-1.5">
             {steps.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
-                onClick={() => setStepIdx(idx)}
+                onClick={() => goToStep(idx)}
                 aria-label={`Step ${idx + 1}`}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
-                  idx === stepIdx ? 'w-7 bg-indigo-700' : 'w-2 bg-slate-300'
+                className={`h-2 rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                  idx === stepIdx ? 'w-8 bg-indigo-700 shadow-xs' : 'w-2 bg-slate-300/80 hover:bg-slate-400'
                 }`}
               />
             ))}
@@ -248,15 +267,15 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white/60 cursor-pointer"
               >
                 {t('tour.skip')}
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => setStepIdx((s) => Math.max(0, s - 1))}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                onClick={() => goToStep(Math.max(0, stepIdx - 1))}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-pill text-xs font-semibold text-slate-800 hover:bg-white/80 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{t('tour.back')}</span>
@@ -267,7 +286,7 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl glass-jewel-emerald text-white text-xs font-bold shadow-sm cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{t('tour.finish')}</span>
@@ -275,8 +294,8 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => setStepIdx((s) => Math.min(steps.length - 1, s + 1))}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm cursor-pointer"
+                onClick={() => goToStep(Math.min(steps.length - 1, stepIdx + 1))}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl glass-jewel-indigo text-white text-xs font-bold shadow-sm cursor-pointer"
               >
                 <span>{t('tour.next')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
