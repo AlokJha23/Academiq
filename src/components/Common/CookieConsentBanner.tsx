@@ -68,17 +68,17 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
       data-anim-stage={bannerAnim.stage}
       role="dialog"
       aria-label="Cookie and local storage preferences"
-      className={`fixed left-3 right-3 sm:left-6 sm:right-auto sm:max-w-md z-40 glass-modal rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 text-slate-900 shadow-xl ${
+      className={`fixed left-3 right-[5rem] sm:left-6 sm:right-auto sm:max-w-md z-40 glass-modal rounded-3xl p-3.5 sm:p-4 text-slate-900 ${
         bannerAnim.stage === 'enter' ? 'anim-drawer-bottom-enter' : 'anim-drawer-bottom-exit'
       } ${
         hasBottomNav
-          ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5'
+          ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5'
           : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
       }`}
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -92,14 +92,14 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
           type="button"
           onClick={() => saveConsent(false)}
           aria-label="Dismiss storage notice with essential only"
-          className="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 shrink-0 cursor-pointer"
+          className="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/60 shrink-0 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {showCustomize && (
-        <div className="mt-3 pt-2.5 border-t border-slate-200/80 space-y-2 text-[11px]">
+        <div className="mt-3 pt-2.5 border-t border-white/70 space-y-2 text-[11px]">
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="font-semibold text-slate-900 block">Essential Offline Storage</span>
@@ -127,7 +127,7 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
         <button
           type="button"
           onClick={() => setShowCustomize((v) => !v)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 hover:bg-white/60 transition-colors cursor-pointer"
         >
           <SlidersHorizontal className="w-3 h-3" />
           <span>{showCustomize ? 'Hide Options' : 'Customize'}</span>
@@ -136,7 +136,7 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
           id="cookie-essential-only-btn"
           type="button"
           onClick={() => saveConsent(false)}
-          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white/90 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 transition-colors cursor-pointer"
+          className="px-3 py-1.5 rounded-xl glass-pill hover:bg-white/85 text-[11px] font-semibold text-slate-800 transition-colors cursor-pointer"
         >
           Essential Only
         </button>
@@ -144,7 +144,7 @@ export const CookieConsentBanner: React.FC<{ hasBottomNav?: boolean }> = ({ hasB
           id="cookie-accept-all-btn"
           type="button"
           onClick={() => saveConsent(showCustomize ? allowPreferences : true)}
-          className="px-3.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-[11px] font-bold text-white shadow-xs transition-colors cursor-pointer"
+          className="px-3.5 py-1.5 rounded-xl glass-jewel-indigo text-[11px] font-bold text-white transition-colors cursor-pointer"
         >
           {showCustomize ? 'Save Preferences' : 'Accept All'}
         </button>

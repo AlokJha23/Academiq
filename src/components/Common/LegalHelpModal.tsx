@@ -51,10 +51,10 @@ const FAQ_ITEMS = [
     aHi: 'शिक्षक "स्ट्रीक और बैज" सेक्शन से क्लास टॉपर बैज चुन सकते हैं और साल के अंत में "साल प्रमोशन" से पूरी क्लास प्रमोट कर सकते हैं (पुराने मार्क्स आर्काइव में सुरक्षित रहेंगे)।',
   },
   {
-    qEn: 'How do I switch between Dark Mode and Hindi / English?',
-    qHi: 'डार्क मोड और हिंदी/अंग्रेजी भाषा कैसे बदलें?',
-    aEn: 'Use the Sun/Moon icon and EN/हिं button in the top navigation bar, footer, or Profile Settings anytime.',
-    aHi: 'ऊपर नेविगेशन बार, फ़ुटर या प्रोफाइल सेटिंग्स में दिए गए Sun/Moon और EN/हिं बटन से कभी भी थीम व भाषा बदल सकते हैं।',
+    qEn: 'How do I switch between English and Hindi?',
+    qHi: 'हिंदी और अंग्रेजी भाषा कैसे बदलें?',
+    aEn: 'Use the EN/हिं button in the top navigation bar, footer, or Profile Settings anytime.',
+    aHi: 'ऊपर नेविगेशन बार, फ़ुटर या प्रोफाइल सेटिंग्स में दिए गए EN/हिं बटन से कभी भी भाषा बदल सकते हैं।',
   },
 ];
 
@@ -184,8 +184,8 @@ export const LegalHelpModal: React.FC<LegalHelpModalProps> = ({
                 </h4>
                 <p>
                   {language === 'hi'
-                    ? 'Academiq बिना विज्ञापन ट्रैकर के काम करता है। ऑफ़लाइन विश्वसनीयता, थीम (Dark/Light) और भाषा (EN/हिं) पसंद सहेजने के लिए ब्राउज़र IndexedDB व localStorage का उपयोग किया जाता है।'
-                    : 'Academiq uses zero third-party ad trackers. Browser IndexedDB and localStorage are used solely to keep your login session, theme/language preferences, and offline school records synchronized.'}
+                    ? 'Academiq बिना विज्ञापन ट्रैकर के काम करता है। ऑफ़लाइन विश्वसनीयता और भाषा (EN/हिं) पसंद सहेजने के लिए ब्राउज़र IndexedDB व localStorage का उपयोग किया जाता है।'
+                    : 'Academiq uses zero third-party ad trackers. Browser IndexedDB and localStorage are used solely to keep your login session, language preferences, and offline school records synchronized.'}
                 </p>
               </div>
 

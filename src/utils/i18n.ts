@@ -1,5 +1,4 @@
 export type AppLanguage = 'en' | 'hi';
-export type AppTheme = 'light' | 'dark';
 
 export const TRANSLATIONS: Record<string, { en: string; hi: string }> = {
   // Common / Header / Actions
@@ -13,8 +12,6 @@ export const TRANSLATIONS: Record<string, { en: string; hi: string }> = {
   'nav.switchToAdmin': { en: 'Control Center', hi: 'एडमिन कंट्रोल' },
   'nav.signOut': { en: 'Sign Out', hi: 'साइन आउट' },
   'nav.accountSettings': { en: 'Account Settings', hi: 'अकाउंट सेटिंग्स' },
-  'nav.darkMode': { en: 'Dark Mode', hi: 'डार्क मोड' },
-  'nav.lightMode': { en: 'Light Mode', hi: 'लाइट मोड' },
   'nav.languageLabel': { en: 'Language', hi: 'भाषा' },
   'nav.installApp': { en: 'Install App', hi: 'ऐप इंस्टॉल करें' },
   'nav.installed': { en: 'App Installed', hi: 'ऐप इंस्टॉल है' },
@@ -100,8 +97,8 @@ export const TRANSLATIONS: Record<string, { en: string; hi: string }> = {
   // Preferences Card
   'pref.title': { en: 'App Preferences & Experience', hi: 'ऐप पसंद और सेटिंग्स' },
   'pref.subtitle': {
-    en: 'Customize Dark Mode for night study, switch between English & Hindi, install the app, or send feedback.',
-    hi: 'रात में पढ़ाई के लिए डार्क मोड चुनें, हिंदी/अंग्रेजी भाषा बदलें, ऐप इंस्टॉल करें या सुझाव भेजें।',
+    en: 'Switch between English & Hindi, install the app, or send feedback.',
+    hi: 'हिंदी/अंग्रेजी भाषा बदलें, ऐप इंस्टॉल करें या सुझाव भेजें।',
   },
 
   // Legal & Help Modal
@@ -118,7 +115,7 @@ export const TRANSLATIONS: Record<string, { en: string; hi: string }> = {
   'fb.category': { en: 'Feedback Type', hi: 'श्रेणी चुनें' },
   'fb.bug': { en: 'Report a Bug', hi: 'बग / त्रुटि रिपोर्ट' },
   'fb.feature': { en: 'Feature Request', hi: 'नया फीचर सुझाव' },
-  'fb.uiTheme': { en: 'Design / Dark Mode', hi: 'डिज़ाइन / डार्क मोड' },
+  'fb.uiTheme': { en: 'Design & Layout', hi: 'डिज़ाइन / लेआउट' },
   'fb.general': { en: 'General Feedback', hi: 'सामान्य सुझाव' },
   'fb.rating': { en: 'Overall Experience', hi: 'आपका अनुभव' },
   'fb.subject': { en: 'Subject / Short Title', hi: 'विषय / संक्षिप्त शीर्षक' },

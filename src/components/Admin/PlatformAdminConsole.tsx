@@ -749,8 +749,8 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
               }}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
                 isActive
-                  ? 'bg-indigo-800 text-white shadow-sm'
-                  : 'glass-card text-slate-600 hover:bg-white/80'
+                  ? 'glass-jewel-indigo text-white'
+                  : 'glass-pill text-slate-700 hover:text-slate-950'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

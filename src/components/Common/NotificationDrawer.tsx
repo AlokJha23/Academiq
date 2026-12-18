@@ -111,7 +111,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         id="notifications-backdrop"
         data-anim-stage={stage}
         onClick={onClose}
-        className={`fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-md ${
+        className={`fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-md ${
           isEntering ? 'anim-backdrop-enter' : 'anim-backdrop-exit'
         }`}
       />
@@ -127,14 +127,14 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           isEntering ? 'anim-drawer-topright-enter' : 'anim-drawer-topright-exit'
         }`}
       >
-        <div className="p-3.5 bg-white/50 dark:bg-slate-900/75 border-b border-slate-200/60 dark:border-white/10 flex items-center justify-between">
+        <div className="p-3.5 bg-white/35 border-b border-white/70 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/15 dark:bg-indigo-500/25 text-indigo-600 dark:text-indigo-200">
+            <div className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-700">
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Notifications</span>
-              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/15 dark:bg-indigo-500/30 text-indigo-700 dark:text-indigo-200 font-bold tabular-nums">
+              <span className="text-xs font-bold text-slate-900">Notifications</span>
+              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full glass-pill text-indigo-800 font-bold tabular-nums">
                 {notifications.filter((n) => !n.is_read).length} new
               </span>
             </div>
@@ -146,7 +146,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 id="mark-all-read-btn"
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[11px] text-indigo-600 dark:text-indigo-200 hover:text-indigo-800 dark:hover:text-white font-semibold cursor-pointer"
+                className="text-[11px] text-indigo-700 hover:text-indigo-900 font-semibold cursor-pointer"
               >
                 Mark all as read
               </button>
@@ -155,7 +155,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               id="close-notifications-btn"
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors cursor-pointer"
               aria-label="Close notifications"
             >
               <X className="w-4 h-4" />
@@ -163,11 +163,11 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </div>
         </div>
 
-        <div className="max-h-96 overflow-y-auto divide-y divide-slate-200/50 dark:divide-white/10">
+        <div className="max-h-96 overflow-y-auto divide-y divide-white/55">
           {loading ? (
             <ListSkeleton rows={4} />
           ) : notifications.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
+            <div className="p-8 text-center text-xs text-slate-600">
               <Bell className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50 soft-float" />
               <span>No notifications right now.</span>
             </div>
@@ -178,10 +178,10 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 style={{ '--stagger-i': Math.min(idx, 8) } as React.CSSProperties}
                 onClick={() => handleMarkAsRead(item.id, item)}
                 className={`p-3 text-xs transition-colors flex items-start gap-3 cursor-pointer stagger-item ${
-                  item.is_read ? 'hover:bg-white/60 dark:hover:bg-white/5' : 'bg-indigo-500/10 hover:bg-indigo-500/15 font-medium'
+                  item.is_read ? 'hover:bg-white/45' : 'bg-indigo-500/12 hover:bg-indigo-500/18 font-medium'
                 }`}
               >
-                <div className="mt-0.5 p-1.5 rounded-lg bg-white/75 border border-white/80 shrink-0">
+                <div className="mt-0.5 p-1.5 rounded-lg glass-pill shrink-0">
                   {getIcon(item.type)}
                 </div>
                 <div className="flex-1">

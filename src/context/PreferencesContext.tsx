@@ -1,14 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { AppLanguage, AppTheme, translate } from '../utils/i18n';
+import { AppLanguage, translate } from '../utils/i18n';
 
 const THEME_STORAGE_KEY = 'academiq_theme_v1';
 const LANG_STORAGE_KEY = 'academiq_lang_v1';
 
 interface PreferencesContextValue {
-  theme: AppTheme;
-  isDark: boolean;
-  setTheme: (next: AppTheme) => void;
-  toggleTheme: () => void;
   language: AppLanguage;
   setLanguage: (next: AppLanguage) => void;
   toggleLanguage: () => void;
@@ -16,17 +12,6 @@ interface PreferencesContextValue {
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | undefined>(undefined);
-
-function readInitialTheme(): AppTheme {
-  if (typeof window === 'undefined') return 'light';
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
-  } catch {
-    // ignore
-  }
-  return 'light';
-}
 
 function readInitialLanguage(): AppLanguage {
   if (typeof window === 'undefined') return 'en';
@@ -40,31 +25,22 @@ function readInitialLanguage(): AppLanguage {
 }
 
 export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<AppTheme>(readInitialTheme);
   const [language, setLanguageState] = useState<AppLanguage>(readInitialLanguage);
 
   useEffect(() => {
     const root = document.documentElement;
-    const isDark = theme === 'dark';
-    if (isDark) {
-      root.classList.add('dark');
-      root.setAttribute('data-theme', 'dark');
-    } else {
-      root.classList.remove('dark');
-      root.setAttribute('data-theme', 'light');
-    }
-
+    root.classList.remove('dark');
+    root.removeAttribute('data-theme');
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
+      localStorage.removeItem(THEME_STORAGE_KEY);
     } catch {
       // ignore
     }
-
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#110c17' : '#8e3862');
+      metaTheme.setAttribute('content', '#8e3862');
     }
-  }, [theme]);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('lang', language === 'hi' ? 'hi' : 'en');
@@ -74,14 +50,6 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
       // ignore
     }
   }, [language]);
-
-  const setTheme = useCallback((next: AppTheme) => {
-    setThemeState(next);
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
 
   const setLanguage = useCallback((next: AppLanguage) => {
     setLanguageState(next);
@@ -99,10 +67,6 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
   return (
     <PreferencesContext.Provider
       value={{
-        theme,
-        isDark: theme === 'dark',
-        setTheme,
-        toggleTheme,
         language,
         setLanguage,
         toggleLanguage,

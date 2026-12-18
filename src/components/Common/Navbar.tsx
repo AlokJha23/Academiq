@@ -13,8 +13,6 @@ import {
   Building2,
   ArrowRightLeft,
   ShieldCheck,
-  Sun,
-  Moon,
   Compass,
   MessageSquarePlus,
   HelpCircle,
@@ -51,7 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeView,
 }) => {
   const { user, teacher, student, role, logout, unreadNotifsCount, refreshAuth } = useAuth();
-  const { isDark, toggleTheme, language, toggleLanguage, t } = usePreferences();
+  const { language, toggleLanguage, t } = usePreferences();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuAnim = useAnimatedPresence(showUserMenu, 180);
   const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
@@ -142,13 +140,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="global-search-trigger-btn"
               type="button"
               onClick={onOpenSearch}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl border border-white/70 bg-white/60 dark:bg-slate-900/75 dark:border-white/12 backdrop-blur-md text-slate-500 dark:text-slate-300 text-xs hover:bg-white/80 dark:hover:bg-slate-800/85 hover:border-indigo-300/60 transition-all shadow-2xs cursor-pointer"
+              className="w-full flex items-center justify-between px-3.5 py-1.5 rounded-xl glass-input border text-slate-600 text-xs hover:bg-white/75 hover:border-white transition-all cursor-pointer"
             >
               <span className="flex items-center gap-2 truncate min-w-0">
-                <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300 shrink-0" />
+                <Search className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 <span className="truncate">{t('nav.searchPlaceholder')}</span>
               </span>
-              <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white/75 dark:bg-slate-800 border border-white/80 dark:border-white/15 rounded text-slate-600 dark:text-slate-200 shadow-2xs shrink-0 ml-2">
+              <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono glass-pill rounded text-slate-700 shrink-0 ml-2">
                 ⌘K
               </kbd>
             </button>
@@ -163,10 +161,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   id="navbar-admin-console-btn"
                   type="button"
                   onClick={onOpenAdminConsole}
-                  className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     activeView === 'platform-admin'
-                      ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 shadow-2xs'
+                      ? 'glass-jewel-emerald text-white'
+                      : 'glass-pill text-emerald-800 border-emerald-300/60 hover:bg-white/80'
                   }`}
                   title="Open Owner Admin Control Center"
                 >
@@ -182,10 +180,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   disabled={isSwitchingWorkspace}
                   onClick={handleQuickWorkspaceToggle}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full glass-pill text-xs font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     isAcademyMode
-                      ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 shadow-2xs'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 shadow-2xs'
+                      ? 'text-indigo-800 border-indigo-200/70 hover:bg-white/80'
+                      : 'text-emerald-800 border-emerald-200/70 hover:bg-white/80'
                   }`}
                   title="Click to toggle between Personal and Academy Shared workspace"
                 >
@@ -200,7 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="xl:hidden">
                     {isAcademyMode ? 'Academy' : 'Personal'}
                   </span>
-                  <ArrowRightLeft className="w-3 h-3 text-slate-400 shrink-0" />
+                  <ArrowRightLeft className="w-3 h-3 text-slate-500 shrink-0" />
                 </button>
               )}
 
@@ -214,20 +212,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={toggleLanguage}
                 title={language === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें'}
                 aria-label="Toggle language between English and Hindi"
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl border border-slate-200/80 bg-white/60 hover:bg-white text-slate-800 text-[11px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl glass-pill hover:bg-white/80 text-slate-900 text-[11px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>{language === 'hi' ? 'हिं' : 'EN'}</span>
-              </button>
-
-              <button
-                id="navbar-theme-toggle-btn"
-                type="button"
-                onClick={toggleTheme}
-                title={isDark ? t('nav.lightMode') : t('nav.darkMode')}
-                aria-label={isDark ? t('nav.lightMode') : t('nav.darkMode')}
-                className="p-2 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-white/60 active:scale-95 transition-all cursor-pointer shrink-0"
-              >
-                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
               </button>
             </div>
 
@@ -421,10 +408,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="mobile-admin-console-btn"
               type="button"
               onClick={onOpenAdminConsole}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                 activeView === 'platform-admin'
-                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
-                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 shadow-2xs'
+                  ? 'glass-jewel-emerald text-white'
+                  : 'glass-pill text-emerald-800 border-emerald-300/60 hover:bg-white/80'
               }`}
               title="Open Owner Admin Control Center"
             >
@@ -439,10 +426,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               disabled={isSwitchingWorkspace}
               onClick={handleQuickWorkspaceToggle}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                 isAcademyMode
-                  ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
-                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                  ? 'text-indigo-800 border-indigo-200/70'
+                  : 'text-emerald-800 border-emerald-200/70'
               }`}
               title="Switch between Personal and Academy Shared workspace"
             >
@@ -452,7 +439,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <User className="w-3 h-3 text-emerald-600 shrink-0" />
               )}
               <span>{isAcademyMode ? 'Academy' : 'Personal'}</span>
-              <ArrowRightLeft className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+              <ArrowRightLeft className="w-2.5 h-2.5 text-slate-500 shrink-0" />
             </button>
           )}
 
@@ -468,20 +455,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={toggleLanguage}
             title={language === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें'}
             aria-label="Toggle language between English and Hindi"
-            className="inline-flex items-center justify-center px-2.5 py-1 rounded-full border border-slate-200/90 bg-white/80 hover:bg-white text-slate-800 text-[11px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            className="inline-flex items-center justify-center px-2.5 py-1 rounded-full glass-pill hover:bg-white/85 text-slate-900 text-[11px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
             {language === 'hi' ? 'हिं' : 'EN'}
-          </button>
-
-          <button
-            id="mobile-theme-toggle-btn"
-            type="button"
-            onClick={toggleTheme}
-            title={isDark ? t('nav.lightMode') : t('nav.darkMode')}
-            aria-label={isDark ? t('nav.lightMode') : t('nav.darkMode')}
-            className="inline-flex items-center justify-center w-8 h-7 rounded-full border border-slate-200/90 bg-white/80 hover:bg-white text-slate-700 transition-colors cursor-pointer shrink-0"
-          >
-            {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
         </div>
       </div>

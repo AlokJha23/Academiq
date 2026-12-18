@@ -180,7 +180,7 @@ export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => (
           <div className="h-3 w-16 rounded-md skeleton-shimmer" />
         </div>
         {[0, 1, 2].map((row) => (
-          <div key={row} className="p-3.5 rounded-xl border border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+          <div key={row} className="p-3.5 rounded-xl border border-white/50 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-1">
               <div className="w-9 h-9 rounded-xl skeleton-shimmer shrink-0" />
               <div className="space-y-2 flex-1">
@@ -196,7 +196,7 @@ export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => (
       <div className="lg:col-span-5 glass-card rounded-2xl p-5 space-y-3.5">
         <div className="h-4 w-36 rounded-lg skeleton-shimmer" />
         {[0, 1, 2].map((card) => (
-          <div key={card} className="p-3.5 rounded-xl border border-white/50 dark:border-white/10 space-y-2">
+          <div key={card} className="p-3.5 rounded-xl border border-white/50 space-y-2">
             <div className="h-3.5 w-1/2 rounded-md skeleton-shimmer" />
             <div className="h-2.5 w-full rounded-md skeleton-shimmer" />
             <div className="h-2.5 w-4/5 rounded-md skeleton-shimmer" />
@@ -206,7 +206,7 @@ export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => (
     </div>
 
     {label && (
-      <p className="text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
+      <p className="text-center text-[11px] font-medium text-slate-500">
         {label}
       </p>
     )}
@@ -226,7 +226,7 @@ export const ListSkeleton: React.FC<{ rows?: number; compact?: boolean }> = ({
         key={i}
         style={{ '--stagger-i': i } as React.CSSProperties}
         className={`flex items-start gap-3 rounded-xl stagger-item ${
-          compact ? 'p-2' : 'p-3 border border-slate-200/60 dark:border-white/10'
+          compact ? 'p-2' : 'p-3 border border-slate-200/60'
         }`}
       >
         <div className="w-8 h-8 rounded-lg skeleton-shimmer shrink-0" />

@@ -124,8 +124,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
           </div>
         </div>
 
-        {/* Attendance frosted card on right */}
-        <div className="hidden sm:flex absolute right-6 top-1/2 -translate-y-1/2 bg-white/15 backdrop-blur-xl border border-white/25 rounded-2xl p-4 items-center gap-4 shadow-lg">
+        {/* Attendance crystal Liquid Glass card on right */}
+        <div className="hidden sm:flex absolute right-6 top-1/2 -translate-y-1/2 bg-white/18 backdrop-blur-2xl border border-white/35 rounded-2xl p-4 items-center gap-4 shadow-[0_14px_32px_-10px_rgba(0,0,0,0.28),inset_0_1.5px_0_rgba(255,255,255,0.45)]">
           <div className="text-right">
             <span className="block text-2xl font-black text-emerald-300 tabular-nums">{attendancePercent}%</span>
             <span className="text-[11px] text-emerald-100">{t('dash.attendanceToday')}</span>
@@ -367,16 +367,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
         {/* Left: Pending Homework & Recent Notes */}
         <div className="lg:col-span-7 space-y-6">
           {/* Pending Tasks */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <div className="glass-panel rounded-3xl p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Assigned Homework & Tasks</h3>
-                <p className="text-xs text-slate-500">Tasks assigned by your teacher</p>
+                <h3 className="text-sm font-bold text-slate-900">Assigned Homework &amp; Tasks</h3>
+                <p className="text-xs text-slate-600">Tasks assigned by your teacher</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('assignments')}
-                className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 flex items-center gap-1 cursor-pointer"
               >
                 <span>View all</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -388,14 +388,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                 {pendingAssignmentsList.map((a: any) => (
                   <div
                     key={a.id}
-                    className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3 hover:border-emerald-300 transition-colors"
+                    className="p-3.5 rounded-2xl glass-card glass-card-hover flex items-center justify-between gap-3"
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-0.5">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 uppercase">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-800 uppercase">
                           {a.subject}
                         </span>
-                        <span className="text-[11px] text-slate-500">Due: {new Date(a.due_date).toLocaleDateString()}</span>
+                        <span className="text-[11px] text-slate-600">Due: {new Date(a.due_date).toLocaleDateString()}</span>
                       </div>
                       <h4 className="text-xs font-bold text-slate-900">{a.title}</h4>
                     </div>
@@ -403,7 +403,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                     <button
                       type="button"
                       onClick={() => onNavigate('assignments', a.id)}
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer shrink-0"
+                      className="px-3 py-1.5 glass-jewel-emerald text-white rounded-xl text-xs font-semibold cursor-pointer shrink-0"
                     >
                       Submit
                     </button>
@@ -411,23 +411,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                 ))}
               </div>
             ) : (
-              <div className="p-6 text-center text-xs text-slate-400">
+              <div className="p-6 text-center text-xs text-slate-500">
                 🎉 All caught up! No pending homework tasks.
               </div>
             )}
           </div>
 
           {/* Recent Notes Library Preview */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <div className="glass-panel rounded-3xl p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Recent Study Notes & Guides</h3>
-                <p className="text-xs text-slate-500">Access reading materials and formulas</p>
+                <h3 className="text-sm font-bold text-slate-900">Recent Study Notes &amp; Guides</h3>
+                <p className="text-xs text-slate-600">Access reading materials and formulas</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('notes')}
-                className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 flex items-center gap-1 cursor-pointer"
               >
                 <span>Browse Notes</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -440,23 +440,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                   <div
                     key={m.id}
                     onClick={() => setViewingMaterial(m)}
-                    className="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/30 transition-all cursor-pointer flex flex-col justify-between"
+                    className="p-3.5 rounded-2xl glass-card glass-card-hover cursor-pointer flex flex-col justify-between"
                   >
                     <div>
-                      <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded uppercase">
+                      <span className="text-[10px] font-bold text-blue-800 bg-blue-500/15 px-2 py-0.5 rounded uppercase">
                         {m.subject}
                       </span>
                       <h4 className="text-xs font-bold text-slate-900 mt-1 line-clamp-1">{m.title}</h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{m.description}</p>
+                      <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{m.description}</p>
                     </div>
-                    <div className="mt-3 text-[11px] text-blue-600 font-semibold flex items-center gap-1">
+                    <div className="mt-3 text-[11px] text-blue-700 font-semibold flex items-center gap-1">
                       <Eye className="w-3.5 h-3.5" />
                       <span>Read notes</span>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="col-span-full py-4 text-center text-xs text-slate-400">
+                <div className="col-span-full py-4 text-center text-xs text-slate-500">
                   No notes available yet.
                 </div>
               )}
@@ -466,7 +466,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
 
         {/* Right: Announcements & Notice Board */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <div className="glass-panel rounded-3xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Megaphone className="w-4 h-4 text-rose-500" />
@@ -475,7 +475,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
               <button
                 type="button"
                 onClick={() => onNavigate('announcements')}
-                className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 cursor-pointer"
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
               >
                 All Notices
               </button>
@@ -486,12 +486,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                 {announcementsList.map((ann: Announcement) => (
                   <div
                     key={ann.id}
-                    className={`p-3.5 rounded-xl border text-xs ${
+                    className={`p-3.5 rounded-2xl glass-card text-xs ${
                       ann.priority === 'urgent'
-                        ? 'border-red-200 bg-red-50/30'
+                        ? 'border-red-300/70 bg-red-500/10'
                         : ann.priority === 'important'
-                        ? 'border-amber-200 bg-amber-50/30'
-                        : 'border-slate-200 bg-slate-50'
+                        ? 'border-amber-300/70 bg-amber-500/10'
+                        : ''
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -499,10 +499,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                       <span
                         className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
                           ann.priority === 'urgent'
-                            ? 'bg-red-100 text-red-800'
+                            ? 'bg-red-500/15 text-red-800'
                             : ann.priority === 'important'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-200 text-slate-700'
+                            ? 'bg-amber-500/15 text-amber-800'
+                            : 'bg-white/60 text-slate-700'
                         }`}
                       >
                         {ann.priority}
@@ -511,14 +511,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                     <p className="text-slate-600 text-[11px] leading-relaxed line-clamp-3">
                       {ann.message}
                     </p>
-                    <span className="text-[10px] text-slate-400 block mt-2">
+                    <span className="text-[10px] text-slate-500 block mt-2">
                       {new Date(ann.created_at).toLocaleDateString()}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-400 text-center py-4">No active notices.</p>
+              <p className="text-xs text-slate-500 text-center py-4">No active notices.</p>
             )}
           </div>
         </div>

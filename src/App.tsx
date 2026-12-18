@@ -141,7 +141,7 @@ const VIEW_TO_SEO_PATH: Record<string, string> = {
 
 const AppContent: React.FC = () => {
   const { user, teacher, student, role, isLoading, mustChangePassword, setMustChangePassword, hasFeature } = useAuth();
-  const { t, isDark, toggleTheme, language, toggleLanguage } = usePreferences();
+  const { t, language, toggleLanguage } = usePreferences();
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
@@ -306,49 +306,50 @@ const AppContent: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen glass-ambient-dark relative overflow-hidden flex flex-col items-center justify-between p-6 text-white selection:bg-indigo-500 selection:text-white">
+      <div className="min-h-screen glass-ambient-crystal relative overflow-hidden flex flex-col items-center justify-between p-6 text-slate-900 selection:bg-indigo-500 selection:text-white">
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/25 blur-3xl" />
-          <div className="glass-orb-delayed absolute top-1/3 -right-28 w-96 h-96 rounded-full bg-emerald-400/22 blur-3xl" />
-          <div className="glass-orb absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-amber-300/18 blur-3xl" />
+          <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/40 blur-3xl" />
+          <div className="glass-orb-delayed absolute top-1/4 -right-28 w-96 h-96 rounded-full bg-sky-300/40 blur-3xl" />
+          <div className="glass-orb absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-emerald-300/38 blur-3xl" />
+          <div className="glass-orb-delayed bottom-12 -left-16 w-72 h-72 rounded-full bg-amber-300/32 blur-3xl" />
         </div>
 
         <div className="w-full" />
 
-        <div className="relative z-10 glass-dark-card rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 anim-modal-enter">
+        <div className="relative z-10 glass-modal rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 anim-modal-enter">
           <div className="relative soft-float">
             <img
               src="/logo.png"
               alt="Academiq Logo"
               referrerPolicy="no-referrer"
-              className="w-20 h-20 rounded-2xl object-cover shadow-2xl shadow-indigo-500/40 ring-2 ring-white/30 bg-white/95 p-0.5"
+              className="w-20 h-20 rounded-2xl object-cover shadow-xl shadow-indigo-500/25 ring-2 ring-white bg-white/90 p-0.5"
             />
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
               Academiq
             </h1>
-            <p className="text-xs font-medium text-slate-200">
+            <p className="text-xs font-medium text-slate-600">
               Academic &amp; Online Mock Test Excellence Suite
             </p>
           </div>
 
           <div className="w-full max-w-xs py-1">
-            <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden relative">
-              <div className="h-full w-1/2 bg-gradient-to-r from-indigo-300 via-amber-200 to-emerald-300 rounded-full loading-bar-sweep" />
+            <div className="h-1.5 w-full glass-pill rounded-full overflow-hidden relative">
+              <div className="h-full w-1/2 bg-gradient-to-r from-indigo-600 via-amber-500 to-emerald-600 rounded-full loading-bar-sweep" />
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/15 w-full space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-medium text-slate-100 backdrop-blur-md">
-              <span>Build by <strong className="text-indigo-300 font-bold">"Alok"</strong></span>
+          <div className="pt-4 border-t border-white/70 w-full space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full glass-pill text-xs font-medium text-slate-800">
+              <span>Build by <strong className="text-indigo-700 font-bold">"Alok"</strong></span>
             </div>
-            <div className="text-xs text-slate-200 flex flex-col sm:flex-row items-center justify-center gap-1.5">
+            <div className="text-xs text-slate-600 flex flex-col sm:flex-row items-center justify-center gap-1.5">
               <span>"For More Details" -</span>
               <a
                 href="mailto:alokkumar02012@gmail.com"
-                className="text-emerald-300 hover:text-emerald-200 font-mono font-medium underline underline-offset-2 transition-colors"
+                className="text-emerald-700 hover:text-emerald-800 font-mono font-semibold underline underline-offset-2 transition-colors"
               >
                 "alokkumar02012@gmail.com"
               </a>
@@ -356,7 +357,7 @@ const AppContent: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative z-10 text-[11px] text-slate-300 font-medium pb-2">
+        <div className="relative z-10 text-[11px] text-slate-600 font-semibold pb-2">
           Academiq Workspace · Offline Capable Architecture
         </div>
       </div>
@@ -387,11 +388,12 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="academiq-glass-shell min-h-screen relative flex flex-col antialiased text-slate-900 overflow-x-clip selection:bg-indigo-500 selection:text-white">
-      {/* Atmospheric Fixed Glassmorphism Backdrop & Glowing Orbs */}
+      {/* Atmospheric Fixed Liquid Glass Backdrop & Chromatic Refractive Orbs */}
       <div className="fixed inset-0 -z-10 glass-ambient-canvas pointer-events-none overflow-hidden">
-        <div className="glass-orb absolute -top-32 -left-24 w-[440px] h-[440px] rounded-full bg-rose-300/24 blur-3xl" />
-        <div className="glass-orb-delayed absolute top-1/4 -right-28 w-[420px] h-[420px] rounded-full bg-amber-200/25 blur-3xl" />
-        <div className="glass-orb absolute -bottom-32 left-1/3 w-[460px] h-[460px] rounded-full bg-emerald-300/20 blur-3xl" />
+        <div className="glass-orb absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-rose-400/35 blur-3xl" />
+        <div className="glass-orb-delayed absolute top-1/5 -right-28 w-[460px] h-[460px] rounded-full bg-sky-300/38 blur-3xl" />
+        <div className="glass-orb absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-emerald-300/34 blur-3xl" />
+        <div className="glass-orb-delayed bottom-1/4 left-12 w-[360px] h-[360px] rounded-full bg-amber-300/28 blur-3xl" />
       </div>
 
       {/* Optional Forced Password Change Modal (kept mounted for smooth exit) */}
@@ -429,7 +431,7 @@ const AppContent: React.FC = () => {
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl mx-auto w-full min-w-0">
+        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 pb-28 lg:pb-8 max-w-7xl mx-auto w-full min-w-0">
           <Suspense fallback={<ViewLoadingFallback />}>
             <div
               key={`${isTeacher ? 'teacher' : isStudent ? 'student' : 'user'}-${currentView}-${initialDetailId || ''}`}
@@ -539,7 +541,7 @@ const AppContent: React.FC = () => {
           </Suspense>
 
           {/* Compact Legal, Feedback, Tour & Quick Preferences Footer */}
-          <footer className="mt-10 pt-4 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 print:hidden">
+          <footer className="mt-10 pt-4 border-t border-white/75 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 print:hidden">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -581,16 +583,9 @@ const AppContent: React.FC = () => {
               <button
                 type="button"
                 onClick={toggleLanguage}
-                className="px-2 py-0.5 rounded-md border border-slate-200 hover:border-indigo-300 font-semibold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg glass-pill text-slate-800 hover:border-indigo-300 font-semibold cursor-pointer"
               >
                 {language === 'hi' ? 'EN / हिं' : 'EN / हिं'}
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="px-2 py-0.5 rounded-md border border-slate-200 hover:border-indigo-300 font-semibold cursor-pointer"
-              >
-                {isDark ? t('nav.lightMode') : t('nav.darkMode')}
               </button>
             </div>
           </footer>

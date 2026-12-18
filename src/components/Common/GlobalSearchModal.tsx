@@ -105,7 +105,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       open={isOpen}
       onClose={onClose}
       alignTop
-      backdropClassName="bg-slate-950/45 backdrop-blur-md"
+      backdropClassName="bg-slate-900/25 backdrop-blur-md"
       panelClassName="w-full max-w-xl"
       ariaLabel="Global search"
     >
@@ -113,8 +113,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         id="global-search-modal-card"
         className="w-full glass-modal rounded-3xl overflow-hidden"
       >
-        <div className="p-4 border-b border-slate-200/60 dark:border-white/10 flex items-center gap-3 bg-white/40 dark:bg-slate-900/75">
-          <Search className="w-5 h-5 text-slate-500 dark:text-slate-300 shrink-0" />
+        <div className="p-4 border-b border-white/70 flex items-center gap-3 bg-white/30">
+          <Search className="w-5 h-5 text-slate-600 shrink-0" />
           <input
             ref={inputRef}
             id="global-search-input"
@@ -122,13 +122,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search students, study notes, homework, announcements..."
-            className="no-glass w-full text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 bg-transparent focus:outline-none"
+            className="no-glass w-full text-sm text-slate-900 placeholder-slate-500 bg-transparent focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              className="p-1 rounded text-slate-500 hover:text-slate-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -136,7 +136,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="no-glass text-xs px-2 py-1 bg-white/75 dark:bg-slate-800 border border-white/80 dark:border-white/15 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-white dark:hover:bg-slate-700 cursor-pointer shrink-0"
+            className="text-xs px-2.5 py-1 glass-pill text-slate-700 rounded-lg hover:bg-white/85 cursor-pointer shrink-0 font-semibold"
           >
             ESC
           </button>
@@ -146,7 +146,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {loading ? (
             <ListSkeleton rows={3} compact />
           ) : query && results.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
+            <div className="p-8 text-center text-xs text-slate-600">
               No matching records found for "{query}"
             </div>
           ) : results.length > 0 ? (
@@ -157,25 +157,25 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   type="button"
                   style={{ '--stagger-i': Math.min(idx, 8) } as React.CSSProperties}
                   onClick={() => handleSelect(item)}
-                  className="w-full p-2.5 rounded-xl hover:bg-white/70 dark:hover:bg-white/10 text-left flex items-center justify-between transition-colors group cursor-pointer stagger-item"
+                  className="w-full p-2.5 rounded-2xl hover:bg-white/60 text-left flex items-center justify-between transition-colors group cursor-pointer stagger-item"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-white/75 dark:bg-slate-800 group-hover:bg-white border border-white/80 dark:border-white/10">
+                    <div className="p-2 rounded-xl glass-pill group-hover:bg-white">
                       {getIcon(item.type)}
                     </div>
                     <div>
-                      <h4 className="text-xs font-semibold text-slate-900 group-hover:text-indigo-600">
+                      <h4 className="text-xs font-semibold text-slate-900 group-hover:text-indigo-700">
                         {item.title}
                       </h4>
-                      <p className="text-[11px] text-slate-500">{item.subtitle}</p>
+                      <p className="text-[11px] text-slate-600">{item.subtitle}</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 group-hover:translate-x-0.5 transition-all" />
                 </button>
               ))}
             </div>
           ) : (
-            <div className="p-6 text-center text-xs text-slate-400">
+            <div className="p-6 text-center text-xs text-slate-500">
               Type keywords to search across students, notes, and tasks.
             </div>
           )}

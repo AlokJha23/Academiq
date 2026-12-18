@@ -28,16 +28,16 @@ export const CompactNetworkBadge: React.FC<{
           : 'navbar-network-status-badge'
       }
       title={isOnline ? 'Network: Online and connected' : 'Network: Offline (cached mode)'}
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-md transition-colors select-none shrink-0 whitespace-nowrap no-glass ${
+      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-xl transition-all select-none shrink-0 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_8px_rgba(31,38,135,0.06)] ${
         isOnline
-          ? 'bg-emerald-500/12 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 border-emerald-300/60 dark:border-emerald-500/40'
-          : 'bg-amber-100/95 dark:bg-amber-950/85 text-amber-900 dark:text-amber-200 border-amber-400/80 dark:border-amber-500/50'
+          ? 'bg-emerald-500/14 text-emerald-900 border-emerald-300/70'
+          : 'bg-amber-400/24 text-amber-950 border-amber-400/75'
       }`}
     >
       {isOnline ? (
         <>
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0" />
-          <Wifi className="w-3 h-3 text-emerald-600 dark:text-emerald-300 hidden sm:inline shrink-0" />
+          <Wifi className="w-3 h-3 text-emerald-600 hidden sm:inline shrink-0" />
           <span className={`${showLabelOnMobile ? 'inline' : 'hidden xl:inline'} text-[10px]`}>
             Online
           </span>
@@ -45,7 +45,7 @@ export const CompactNetworkBadge: React.FC<{
       ) : (
         <>
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block shrink-0" />
-          <WifiOff className="w-3 h-3 text-amber-700 dark:text-amber-300 shrink-0" />
+          <WifiOff className="w-3 h-3 text-amber-700 shrink-0" />
           <span className="text-[10px] font-bold">Offline</span>
         </>
       )}

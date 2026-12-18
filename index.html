@@ -105,11 +105,9 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('academiq_theme_v1');
-          if (t === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.documentElement.setAttribute('data-theme', 'dark');
-          }
+          localStorage.removeItem('academiq_theme_v1');
+          document.documentElement.classList.remove('dark');
+          document.documentElement.removeAttribute('data-theme');
         } catch (e) {}
       })();
     </script>

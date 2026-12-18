@@ -552,9 +552,9 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
 
   return (
     <div
-      className={`fixed right-3 sm:right-5 z-40 flex flex-col items-end font-sans ${
+      className={`fixed right-3 sm:right-5 ${isOpen ? 'z-[45]' : 'z-40'} flex flex-col items-end font-sans ${
         hasBottomNav
-          ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5'
+          ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5'
           : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
       }`}
     >
@@ -571,11 +571,8 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
               : 'w-[calc(100vw-2rem)] sm:w-[370px] h-[min(72vh,540px)]'
           }`}
         >
-          {/* Translucent Header (Velvet Plum aesthetic palette) */}
-          <div
-            className="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0 backdrop-blur-xl border-b border-white/15"
-            style={{ background: 'linear-gradient(135deg, rgba(66, 24, 48, 0.94) 0%, rgba(114, 43, 78, 0.90) 100%)' }}
-          >
+          {/* Translucent Jewel Liquid Glass Header */}
+          <div className="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0 glass-hero-teacher border-b border-white/25 rounded-none">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative w-9 h-9 rounded-xl bg-white p-0.5 shrink-0 shadow-sm overflow-hidden flex items-center justify-center">
                 <img
@@ -664,13 +661,13 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
 
           {/* Contact Form View */}
           {activeTab === 'contact' ? (
-            <div key="tab-contact" className="flex-1 overflow-y-auto p-4 bg-white/30 dark:bg-slate-950/60 backdrop-blur-sm tab-transition-enter">
+            <div key="tab-contact" className="flex-1 overflow-y-auto p-4 bg-white/20 backdrop-blur-md tab-transition-enter">
               <div className="glass-card rounded-2xl p-4 space-y-4">
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">
                     {contact.submitted ? 'Your Contact Details' : 'Welcome! Tell Us About You'}
                   </h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {contact.submitted
                       ? `Update your details so ${schoolName} faculty or support can reach back if needed.`
                       : `Please share your basic details to begin your chat with ${schoolName} Assistant.`}
@@ -678,14 +675,14 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                 </div>
 
                 {contactError && (
-                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-300/60 text-rose-800 text-xs flex items-center gap-2 backdrop-blur-md">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{contactError}</span>
                   </div>
                 )}
 
                 {contactSuccess && (
-                  <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-300/60 text-emerald-800 text-xs flex items-center gap-2 backdrop-blur-md">
                     <Check className="w-4 h-4 shrink-0" />
                     <span>{contactSuccess}</span>
                   </div>
@@ -697,14 +694,14 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                       Full Name <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 z-10" />
                       <input
                         type="text"
                         required
                         value={contact.name}
                         onChange={(e) => setContact({ ...contact, name: e.target.value })}
                         placeholder="Enter your name"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white"
+                        className="glass-input w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500/35"
                       />
                     </div>
                   </div>
@@ -714,13 +711,13 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                       Email Address
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 z-10" />
                       <input
                         type="email"
                         value={contact.email}
                         onChange={(e) => setContact({ ...contact, email: e.target.value })}
                         placeholder="name@example.com"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white"
+                        className="glass-input w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500/35"
                       />
                     </div>
                   </div>
@@ -730,13 +727,13 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                       Phone Number
                     </label>
                     <div className="relative">
-                      <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 z-10" />
                       <input
                         type="tel"
                         value={contact.phone}
                         onChange={(e) => setContact({ ...contact, phone: e.target.value })}
                         placeholder="+91 98765 43210"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white"
+                        className="glass-input w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500/35"
                       />
                     </div>
                   </div>
@@ -748,7 +745,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                     <select
                       value={contact.status || 'Student'}
                       onChange={(e) => setContact({ ...contact, status: e.target.value })}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white"
+                      className="glass-input w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500/35"
                     >
                       <option value="Student">Student</option>
                       <option value="Teacher / Faculty">Teacher / Faculty</option>
@@ -762,8 +759,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                     <button
                       type="submit"
                       disabled={contactSaving}
-                      style={{ backgroundColor: '#59213e' }}
-                      className="flex-1 py-2 px-3 rounded-lg text-white text-xs font-semibold hover:opacity-95 disabled:opacity-60 transition-opacity"
+                      className="flex-1 py-2 px-3 rounded-xl glass-jewel-indigo text-white text-xs font-semibold hover:opacity-95 disabled:opacity-60 transition-opacity cursor-pointer"
                     >
                       {contactSaving
                         ? 'Starting...'
@@ -775,7 +771,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                       <button
                         type="button"
                         onClick={() => setActiveTab('chat')}
-                        className="py-2 px-3 rounded-lg border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        className="py-2 px-3 rounded-xl glass-pill text-slate-700 text-xs font-medium hover:bg-white/80 cursor-pointer"
                       >
                         Back
                       </button>
@@ -787,7 +783,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
           ) : (
             <>
               {/* Messages List */}
-              <div key="tab-chat" className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-white/25 dark:bg-slate-950/60 backdrop-blur-sm tab-transition-enter">
+              <div key="tab-chat" className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-white/18 backdrop-blur-md tab-transition-enter">
                 {messages.map((msg) => {
                   const isUserMsg = msg.role === 'user';
                   return (
@@ -796,7 +792,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                       className={`flex items-end gap-2 animate-in fade-in slide-in-from-bottom-2 ${isUserMsg ? 'justify-end' : 'justify-start'}`}
                     >
                       {!isUserMsg && (
-                        <div className="w-7 h-7 rounded-lg bg-white/90 border border-white/80 p-0.5 shrink-0 shadow-xs overflow-hidden flex items-center justify-center no-glass">
+                        <div className="w-7 h-7 rounded-lg glass-pill p-0.5 shrink-0 overflow-hidden flex items-center justify-center">
                           <img
                             src={logoSrc}
                             alt={schoolName}
@@ -810,10 +806,10 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                       )}
 
                       <div
-                        className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-xs no-glass ${
+                        className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2.5 ${
                           isUserMsg
-                            ? 'bg-[#59213e] dark:bg-indigo-700 text-white rounded-br-sm border border-white/20 dark:border-indigo-400/35 backdrop-blur-md'
-                            : 'bg-white/90 dark:bg-slate-800/95 backdrop-blur-md text-slate-800 dark:text-slate-100 border border-slate-200/85 dark:border-white/15 rounded-bl-sm'
+                            ? 'glass-jewel-indigo text-white rounded-br-sm'
+                            : 'glass-card text-slate-900 rounded-bl-sm'
                         }`}
                       >
                         <FormattedMessageText text={msg.text} />
@@ -821,8 +817,8 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                         <div
                           className={`mt-1 flex items-center gap-2 text-[10px] ${
                             isUserMsg
-                              ? 'text-indigo-100 dark:text-indigo-200 justify-end'
-                              : 'text-slate-500 dark:text-slate-300 justify-between'
+                              ? 'text-indigo-100 justify-end'
+                              : 'text-slate-600 justify-between'
                           }`}
                         >
                           <span>{formatTime(msg.timestamp)}</span>
@@ -831,12 +827,12 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                               type="button"
                               onClick={() => handleCopy(msg.id, msg.text)}
                               title="Copy reply"
-                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-0.5 text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-0.5 text-slate-600 hover:text-slate-900 cursor-pointer"
                             >
                               {copiedId === msg.id ? (
                                 <>
-                                  <Check className="w-3 h-3 text-emerald-500 dark:text-emerald-300" />
-                                  <span className="text-emerald-600 dark:text-emerald-300">Copied</span>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span className="text-emerald-700 font-semibold">Copied</span>
                                 </>
                               ) : (
                                 <Copy className="w-3 h-3" />
@@ -852,8 +848,8 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                 {/* Quick Suggestions on Fresh Thread */}
                 {messages.length <= 2 && !isSending && (
                   <div className="pt-1 space-y-2">
-                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1 px-1">
-                      <Sparkles className="w-3 h-3 text-indigo-500 dark:text-indigo-300" />
+                    <p className="text-[11px] font-semibold text-slate-700 flex items-center gap-1 px-1">
+                      <Sparkles className="w-3 h-3 text-indigo-600" />
                       Quick Questions
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -862,7 +858,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                           key={prompt}
                           type="button"
                           onClick={() => handleSendMessage(prompt)}
-                          className="text-left text-[11.5px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800/95 border border-indigo-200/80 dark:border-indigo-400/30 text-indigo-900 dark:text-indigo-100 hover:bg-indigo-50 dark:hover:bg-slate-700 hover:border-indigo-300 dark:hover:border-indigo-400/50 transition-colors shadow-2xs cursor-pointer no-glass"
+                          className="text-left text-[11.5px] px-2.5 py-1.5 rounded-xl glass-pill text-indigo-900 hover:bg-white/80 hover:border-indigo-300 transition-colors cursor-pointer"
                         >
                           {prompt}
                         </button>
@@ -874,7 +870,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                 {/* Typing Indicator */}
                 {isSending && (
                   <div className="flex items-end gap-2 justify-start">
-                    <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 p-0.5 shrink-0 overflow-hidden flex items-center justify-center no-glass">
+                    <div className="w-7 h-7 rounded-lg glass-pill p-0.5 shrink-0 overflow-hidden flex items-center justify-center">
                       <img
                         src={logoSrc}
                         alt={schoolName}
@@ -882,17 +878,17 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                         className="w-full h-full object-contain rounded"
                       />
                     </div>
-                    <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-white/15 rounded-2xl rounded-bl-sm px-3.5 py-2.5 flex items-center gap-1.5 no-glass">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-300 animate-bounce [animation-delay:0ms]" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-300 animate-bounce [animation-delay:150ms]" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-300 animate-bounce [animation-delay:300ms]" />
+                    <div className="glass-card rounded-2xl rounded-bl-sm px-3.5 py-2.5 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-bounce [animation-delay:0ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-bounce [animation-delay:150ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-bounce [animation-delay:300ms]" />
                     </div>
                   </div>
                 )}
 
                 {/* Inline Error Banner with Retry & Manual Mode Fallback */}
                 {errorMsg && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/75 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-200 text-xs space-y-2 no-glass">
+                  <div className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-300/60 backdrop-blur-md text-rose-800 text-xs space-y-2">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{errorMsg}</span>
@@ -911,7 +907,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                           onClick={() =>
                             handleSendMessage(lastFailedPrompt, { forceManual: true, isRetry: true })
                           }
-                          className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-400/30 text-rose-800 dark:text-rose-200 text-[11px] font-semibold hover:bg-rose-100 dark:hover:bg-slate-700 cursor-pointer no-glass"
+                          className="px-2.5 py-1 rounded-md glass-pill text-rose-900 text-[11px] font-semibold hover:bg-white/80 cursor-pointer"
                         >
                           Answer via Manual Guide
                         </button>
@@ -925,14 +921,14 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
 
               {/* Prompt to leave contact info if guest hasn't */}
               {!user && !contact.submitted && (
-                <div className="px-3.5 py-1.5 bg-indigo-50/80 dark:bg-indigo-950/75 border-t border-indigo-100 dark:border-indigo-400/20 flex items-center justify-between gap-2 no-glass">
-                  <span className="text-[11px] text-indigo-900 dark:text-indigo-100 truncate">
+                <div className="px-3.5 py-1.5 bg-indigo-500/12 border-t border-white/60 backdrop-blur-md flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-indigo-950 font-medium truncate">
                     Want a follow-up from faculty?
                   </span>
                   <button
                     type="button"
                     onClick={() => setActiveTab('contact')}
-                    className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-200 hover:underline shrink-0 cursor-pointer"
+                    className="text-[11px] font-bold text-indigo-700 hover:underline shrink-0 cursor-pointer"
                   >
                     Add contact info
                   </button>
@@ -940,8 +936,8 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
               )}
 
               {/* Input Composer */}
-              <div className="p-2.5 bg-white/70 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/70 dark:border-white/12 shrink-0 no-glass">
-                <div className="flex items-end gap-2 bg-white/90 dark:bg-slate-800/95 border border-slate-200/90 dark:border-white/15 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-400 focus-within:bg-white dark:focus-within:bg-slate-800 transition-all no-glass">
+              <div className="p-2.5 bg-white/35 backdrop-blur-xl border-t border-white/70 shrink-0">
+                <div className="flex items-end gap-2 glass-input border rounded-2xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-indigo-500/35 transition-all">
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -949,14 +945,14 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Ask anything in English or Hindi..."
-                    className="no-glass flex-1 bg-transparent resize-none text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none py-1.5 max-h-24"
+                    className="no-glass flex-1 bg-transparent resize-none text-xs sm:text-[13px] text-slate-900 placeholder:text-slate-600 focus:outline-none py-1.5 max-h-24"
                   />
                   <button
                     type="button"
                     disabled={!input.trim() || isSending}
                     onClick={() => handleSendMessage()}
                     aria-label="Send message"
-                    className="p-2 rounded-lg bg-[#59213e] dark:bg-indigo-600 text-white hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all shrink-0 mb-0.5 cursor-pointer"
+                    className="p-2 rounded-xl glass-jewel-indigo text-white hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all shrink-0 mb-0.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>
@@ -979,16 +975,16 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
             <button
               type="button"
               onClick={openWidget}
-              className="text-left text-xs font-medium text-slate-700 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="text-left text-xs font-medium text-slate-800 hover:text-indigo-700 transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
+              <MessageSquare className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
               <span className="line-clamp-2">Hello! How can I help you today?</span>
             </button>
             <button
               type="button"
               onClick={dismissPopup}
               aria-label="Dismiss welcome message"
-              className="text-slate-400 dark:text-slate-300 hover:text-slate-600 dark:hover:text-white p-0.5 shrink-0 cursor-pointer"
+              className="text-slate-500 hover:text-slate-800 p-0.5 shrink-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1001,8 +997,7 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
           onClick={() => (isOpen ? setIsOpen(false) : openWidget())}
           aria-label={isOpen ? 'Close support chat' : `Open ${schoolName} assistant`}
           title={isOpen ? 'Minimize chat' : `${schoolName} Assistant`}
-          style={{ borderColor: '#722b4e' }}
-          className="relative w-14 h-14 rounded-full bg-white/95 backdrop-blur-md border-[3px] shadow-xl hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center p-1 group cursor-pointer no-glass"
+          className="relative w-14 h-14 rounded-full glass-dock border-2 border-white/90 hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center p-1.5 group cursor-pointer"
         >
           <img
             src={logoSrc}

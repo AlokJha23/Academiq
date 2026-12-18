@@ -24,8 +24,6 @@ import {
   Image as ImageIcon,
   ChevronDown,
   ChevronUp,
-  Sun,
-  Moon,
 } from 'lucide-react';
 import { readImageFileAsDataUrl } from '../../utils/imageUpload';
 import {
@@ -55,7 +53,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
     authError,
     clearAuthError,
   } = useAuth();
-  const { isDark, toggleTheme, language, toggleLanguage, t } = usePreferences();
+  const { language, toggleLanguage, t } = usePreferences();
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalHelpTab>('privacy');
 
@@ -306,12 +304,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
   };
 
   return (
-    <div className="min-h-screen glass-ambient-dark relative overflow-x-clip text-slate-100 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
-      {/* Background Ambient Glowing Orbs */}
+    <div className="academiq-glass-shell min-h-screen glass-ambient-crystal relative overflow-x-clip text-slate-900 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+      {/* Background Chromatic Refractive Orbs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="glass-orb absolute -top-36 -left-32 w-[460px] h-[460px] rounded-full bg-rose-400/25 blur-3xl" />
-        <div className="glass-orb-delayed absolute top-1/4 -right-32 w-[440px] h-[440px] rounded-full bg-emerald-400/22 blur-3xl" />
-        <div className="glass-orb absolute -bottom-36 left-1/3 w-[420px] h-[420px] rounded-full bg-amber-300/18 blur-3xl" />
+        <div className="glass-orb absolute -top-36 -left-32 w-[480px] h-[480px] rounded-full bg-rose-400/38 blur-3xl" />
+        <div className="glass-orb-delayed absolute top-1/5 -right-32 w-[460px] h-[460px] rounded-full bg-sky-300/42 blur-3xl" />
+        <div className="glass-orb absolute -bottom-36 left-1/3 w-[460px] h-[460px] rounded-full bg-emerald-300/36 blur-3xl" />
+        <div className="glass-orb-delayed bottom-1/4 left-12 w-[340px] h-[340px] rounded-full bg-amber-300/30 blur-3xl" />
       </div>
 
       {/* Header */}
@@ -321,11 +320,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
             src="/logo.png"
             alt="Academiq Logo"
             referrerPolicy="no-referrer"
-            className="w-10 h-10 rounded-xl object-cover shadow-lg shadow-indigo-500/30 bg-white/95 ring-1 ring-white/40"
+            className="w-10 h-10 rounded-xl object-cover shadow-lg shadow-indigo-500/20 bg-white/90 ring-1 ring-white p-0.5"
           />
           <div>
-            <span className="text-xl font-bold tracking-tight text-white">Academiq</span>
-            <span className="block text-xs font-medium text-slate-300">Education Suite</span>
+            <span className="text-xl font-extrabold tracking-tight text-slate-900">Academiq</span>
+            <span className="block text-xs font-semibold text-slate-600">Education Suite</span>
           </div>
         </div>
 
@@ -336,24 +335,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
           <button
             type="button"
             onClick={toggleLanguage}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl glass-dark-card text-xs font-bold text-slate-100 hover:border-white/35 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl glass-pill text-xs font-bold text-slate-900 hover:bg-white/85 transition-colors cursor-pointer"
             title={language === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें'}
           >
             <span>{language === 'hi' ? 'हिं → EN' : 'EN → हिं'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="p-2 rounded-xl glass-dark-card text-slate-100 hover:border-white/35 transition-colors cursor-pointer"
-            title={isDark ? t('nav.lightMode') : t('nav.darkMode')}
-            aria-label={isDark ? t('nav.lightMode') : t('nav.darkMode')}
-          >
-            {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-indigo-200" />}
-          </button>
-
-          <div className="hidden md:flex items-center gap-2 text-xs text-slate-200 glass-dark-card px-3.5 py-1.5 rounded-full">
-            <ShieldCheck className="w-4 h-4 text-emerald-300" />
+          <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-slate-800 glass-pill px-3.5 py-1.5 rounded-full">
+            <ShieldCheck className="w-4 h-4 text-emerald-700" />
             <span>{language === 'hi' ? 'सुरक्षित स्कूल पोर्टल' : 'Role-Based Secure Portal'}</span>
           </div>
         </div>
@@ -363,55 +352,63 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
       <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-12 gap-8 items-center page-transition-enter">
         {/* Left Column: Platform Features Overview */}
         <div className="lg:col-span-6 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/20 backdrop-blur-md border border-indigo-300/30 text-indigo-200 text-xs font-medium">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-pill text-indigo-800 text-xs font-bold">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
             <span>Academic Management &amp; Learning Portal</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
             Academic Excellence, <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-amber-200 to-emerald-300">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 via-rose-600 to-emerald-700">
               Seamlessly Synchronized.
             </span>
           </h1>
 
-          <p className="text-slate-200/85 text-sm sm:text-base leading-relaxed max-w-lg">
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed max-w-lg font-medium">
             A comprehensive institutional platform designed for educators to organize classes, manage student rosters, publish study materials, record attendance, and evaluate examinations.
           </p>
 
           {/* Key Platform Modules */}
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <div style={{ '--stagger-i': 0 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
-              <BookOpen className="w-5 h-5 text-indigo-300 mb-2" />
-              <h3 className="text-xs font-bold text-white">Study Notes Library</h3>
-              <p className="text-[11px] text-slate-300/80 mt-0.5">Organized by subject, chapter &amp; topic</p>
+          <div className="grid grid-cols-2 gap-3.5 pt-2">
+            <div style={{ '--stagger-i': 0 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-300/45 flex items-center justify-center mb-2.5">
+                <BookOpen className="w-4.5 h-4.5 text-indigo-700" />
+              </div>
+              <h3 className="text-xs font-bold text-slate-900">Study Notes Library</h3>
+              <p className="text-[11px] text-slate-600 mt-0.5">Organized by subject, chapter &amp; topic</p>
             </div>
 
-            <div style={{ '--stagger-i': 1 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
-              <CalendarCheck className="w-5 h-5 text-emerald-300 mb-2" />
-              <h3 className="text-xs font-bold text-white">Daily Attendance</h3>
-              <p className="text-[11px] text-slate-300/80 mt-0.5">Quick roll call &amp; monthly reports</p>
+            <div style={{ '--stagger-i': 1 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-300/45 flex items-center justify-center mb-2.5">
+                <CalendarCheck className="w-4.5 h-4.5 text-emerald-700" />
+              </div>
+              <h3 className="text-xs font-bold text-slate-900">Daily Attendance</h3>
+              <p className="text-[11px] text-slate-600 mt-0.5">Quick roll call &amp; monthly reports</p>
             </div>
 
-            <div style={{ '--stagger-i': 2 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
-              <ClipboardList className="w-5 h-5 text-amber-300 mb-2" />
-              <h3 className="text-xs font-bold text-white">Assignments &amp; Quizzes</h3>
-              <p className="text-[11px] text-slate-300/80 mt-0.5">Timed tests with automated grading</p>
+            <div style={{ '--stagger-i': 2 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-300/45 flex items-center justify-center mb-2.5">
+                <ClipboardList className="w-4.5 h-4.5 text-amber-700" />
+              </div>
+              <h3 className="text-xs font-bold text-slate-900">Assignments &amp; Quizzes</h3>
+              <p className="text-[11px] text-slate-600 mt-0.5">Timed tests with automated grading</p>
             </div>
 
-            <div style={{ '--stagger-i': 3 } as React.CSSProperties} className="p-4 rounded-2xl glass-dark-card hover:border-white/30 transition-all stagger-item">
-              <Award className="w-5 h-5 text-rose-300 mb-2" />
-              <h3 className="text-xs font-bold text-white">Marks &amp; Report Cards</h3>
-              <p className="text-[11px] text-slate-300/80 mt-0.5">Academic tracking with PDF exports</p>
+            <div style={{ '--stagger-i': 3 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
+              <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-300/45 flex items-center justify-center mb-2.5">
+                <Award className="w-4.5 h-4.5 text-rose-700" />
+              </div>
+              <h3 className="text-xs font-bold text-slate-900">Marks &amp; Report Cards</h3>
+              <p className="text-[11px] text-slate-600 mt-0.5">Academic tracking with PDF exports</p>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Dynamic Frosted Glass Authentication Card */}
+        {/* Right Column: Real Multi-Layer Liquid Glass Authentication Card */}
         <div className="lg:col-span-6">
-          <div className="bg-white/82 backdrop-blur-2xl text-slate-900 rounded-3xl shadow-[0_28px_70px_-16px_rgba(2,6,23,0.68),inset_0_1px_0_rgba(255,255,255,0.92)] border border-white/75 overflow-hidden anim-modal-enter">
+          <div className="glass-modal text-slate-900 rounded-3xl overflow-hidden anim-modal-enter">
             {/* Role / Auth Navigation Tabs */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 bg-slate-900/5 backdrop-blur-md p-1.5 border-b border-white/60 text-xs font-semibold text-center gap-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 bg-white/30 backdrop-blur-md p-1.5 border-b border-white/70 text-xs font-semibold text-center gap-1">
               <button
                 id="tab-teacher-login"
                 type="button"
@@ -421,8 +418,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                 }}
                 className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   tab === 'teacher_login'
-                    ? 'bg-white/90 text-indigo-700 shadow-sm border border-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
+                    ? 'glass-jewel-indigo text-white font-bold'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
                 }`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -438,8 +435,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                 }}
                 className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   tab === 'student_login'
-                    ? 'bg-white/90 text-emerald-700 shadow-sm border border-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
+                    ? 'glass-jewel-emerald text-white font-bold'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
@@ -455,19 +452,19 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                 }}
                 className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   tab === 'teacher_signup'
-                    ? 'bg-white/90 text-indigo-700 shadow-sm border border-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
+                    ? 'glass-jewel-indigo text-white font-bold'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>Teacher Sign Up</span>
                 {!isPasscodeUnlocked ? (
                   <span title="Protected by Faculty Security Passcode">
-                    <Lock className="w-3 h-3 text-amber-500 shrink-0" />
+                    <Lock className={`w-3 h-3 shrink-0 ${tab === 'teacher_signup' ? 'text-amber-200' : 'text-amber-600'}`} />
                   </span>
                 ) : (
                   <span title="Faculty Passcode Verified">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                    <CheckCircle2 className={`w-3 h-3 shrink-0 ${tab === 'teacher_signup' ? 'text-emerald-200' : 'text-emerald-600'}`} />
                   </span>
                 )}
               </button>
@@ -481,8 +478,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
                 }}
                 className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   tab === 'student_signup'
-                    ? 'bg-white/90 text-emerald-700 shadow-sm border border-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
+                    ? 'glass-jewel-emerald text-white font-bold'
+                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55'
                 }`}
               >
                 <BookCheck className="w-3.5 h-3.5" />
@@ -1247,29 +1244,29 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 text-center text-xs text-slate-300 space-y-2 border-t border-white/10">
+      <footer className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 text-center text-xs text-slate-600 space-y-2 border-t border-white/70">
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="text-slate-200">
-            Build by <strong className="text-indigo-300 font-bold">"Alok"</strong>
+          <span className="text-slate-800">
+            Build by <strong className="text-indigo-700 font-bold">"Alok"</strong>
           </span>
-          <span className="text-slate-500 hidden sm:inline">•</span>
-          <span className="text-slate-300">
+          <span className="text-slate-400 hidden sm:inline">•</span>
+          <span className="text-slate-700">
             "For More Details" -{' '}
             <a
               href="mailto:alokkumar02012@gmail.com"
-              className="text-emerald-300 hover:text-emerald-200 font-mono underline underline-offset-2 transition-colors font-medium"
+              className="text-emerald-700 hover:text-emerald-800 font-mono underline underline-offset-2 transition-colors font-semibold"
             >
               "alokkumar02012@gmail.com"
             </a>
           </span>
         </div>
-        <p className="text-[11px] text-slate-300 flex flex-wrap items-center justify-center gap-2">
+        <p className="text-[11px] text-slate-600 flex flex-wrap items-center justify-center gap-2">
           <span>Academiq Education Platform</span>
           <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={() => openLegal('privacy')}
-            className="text-indigo-200 hover:text-white underline underline-offset-2 cursor-pointer"
+            className="text-indigo-700 hover:text-indigo-900 font-medium underline underline-offset-2 cursor-pointer"
           >
             {t('footer.privacy')}
           </button>
@@ -1277,7 +1274,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
           <button
             type="button"
             onClick={() => openLegal('terms')}
-            className="text-indigo-200 hover:text-white underline underline-offset-2 cursor-pointer"
+            className="text-indigo-700 hover:text-indigo-900 font-medium underline underline-offset-2 cursor-pointer"
           >
             {t('footer.terms')}
           </button>
@@ -1285,7 +1282,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
           <button
             type="button"
             onClick={() => openLegal('help')}
-            className="text-indigo-200 hover:text-white underline underline-offset-2 cursor-pointer"
+            className="text-indigo-700 hover:text-indigo-900 font-medium underline underline-offset-2 cursor-pointer"
           >
             {t('footer.helpFaq')}
           </button>
@@ -1293,7 +1290,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
           <button
             type="button"
             onClick={() => openCookiePreferencesModal()}
-            className="text-emerald-300 hover:text-emerald-200 underline underline-offset-2 cursor-pointer"
+            className="text-emerald-700 hover:text-emerald-900 font-semibold underline underline-offset-2 cursor-pointer"
           >
             Storage &amp; Cookie Settings
           </button>

@@ -225,6 +225,38 @@
   "chat_contacts": [],
   "chat_sessions": [
     {
+      "id": "csess_1797589851335_dn5zf5",
+      "visitor_name": "Guest Visitor",
+      "visitor_email": "",
+      "visitor_phone": "",
+      "visitor_status": "Student",
+      "user_id": "",
+      "user_role": "GUEST",
+      "academy_id": "",
+      "academy_name": "Academiq",
+      "opened_at": "2026-12-18T10:30:52.700Z",
+      "last_activity_at": "2026-12-18T10:30:52.700Z",
+      "info_submitted": false,
+      "reviewed": false,
+      "messages": []
+    },
+    {
+      "id": "csess_1797171689717_35j9uk",
+      "visitor_name": "Guest Visitor",
+      "visitor_email": "",
+      "visitor_phone": "",
+      "visitor_status": "Student",
+      "user_id": "",
+      "user_role": "GUEST",
+      "academy_id": "",
+      "academy_name": "Academiq",
+      "opened_at": "2026-12-13T14:21:31.113Z",
+      "last_activity_at": "2026-12-13T14:21:31.113Z",
+      "info_submitted": false,
+      "reviewed": false,
+      "messages": []
+    },
+    {
       "id": "csess_1797170633336_rjars3",
       "visitor_name": "Guest Visitor",
       "visitor_email": "",

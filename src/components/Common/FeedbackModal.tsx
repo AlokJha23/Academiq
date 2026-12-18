@@ -210,7 +210,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder={
                   language === 'hi'
-                    ? 'जैसे: डार्क मोड में नया विकल्प या कोई समस्या'
+                    ? 'जैसे: उपस्थिति पेज में नया विकल्प या कोई समस्या'
                     : 'e.g. Suggestion for attendance view or minor bug'
                 }
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"

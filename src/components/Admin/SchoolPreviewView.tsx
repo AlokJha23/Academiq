@@ -281,10 +281,10 @@ export const SchoolPreviewView: React.FC<SchoolPreviewViewProps> = ({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id as PreviewTab)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
                 active
-                  ? 'bg-indigo-800 text-white shadow-xs'
-                  : 'glass-card text-slate-600 hover:bg-white/80'
+                  ? 'glass-jewel-indigo text-white'
+                  : 'glass-pill text-slate-700 hover:text-slate-950'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

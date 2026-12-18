@@ -16,26 +16,27 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ requestedPath, onGoH
   };
 
   return (
-    <div className="min-h-screen glass-ambient-dark relative overflow-hidden flex items-center justify-center p-6 text-slate-100">
+    <div className="academiq-glass-shell min-h-screen glass-ambient-crystal relative overflow-hidden flex items-center justify-center p-6 text-slate-900">
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/25 blur-3xl" />
-        <div className="glass-orb-delayed bottom-0 -right-24 w-96 h-96 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/40 blur-3xl" />
+        <div className="glass-orb-delayed bottom-0 -right-24 w-96 h-96 rounded-full bg-sky-300/40 blur-3xl" />
+        <div className="glass-orb top-1/3 left-1/3 w-80 h-80 rounded-full bg-emerald-300/35 blur-3xl" />
       </div>
 
-      <main className="relative z-10 max-w-lg w-full glass-dark-card rounded-3xl p-8 sm:p-10 text-center space-y-6 border border-white/20 shadow-2xl anim-modal-enter">
-        <div className="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center soft-float">
-          <Compass className="w-8 h-8 text-amber-200" aria-hidden="true" />
+      <main className="relative z-10 max-w-lg w-full glass-modal rounded-3xl p-8 sm:p-10 text-center space-y-6 anim-modal-enter">
+        <div className="mx-auto w-16 h-16 rounded-2xl glass-pill flex items-center justify-center soft-float">
+          <Compass className="w-8 h-8 text-indigo-700" aria-hidden="true" />
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-mono font-bold tracking-widest uppercase text-emerald-300">
+          <p className="text-xs font-mono font-bold tracking-widest uppercase text-emerald-700">
             Error 404
           </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
             Page Not Found
           </h1>
-          <p className="text-sm text-slate-200 leading-relaxed">
-            The address <code className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-mono text-xs break-all">{requestedPath}</code> could not be found in Academiq.
+          <p className="text-sm text-slate-700 leading-relaxed">
+            The address <code className="px-2 py-0.5 rounded-lg glass-pill text-indigo-800 font-mono text-xs break-all">{requestedPath}</code> could not be found in Academiq.
           </p>
         </div>
 
@@ -44,7 +45,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ requestedPath, onGoH
             id="not-found-back-btn"
             type="button"
             onClick={handleGoBack}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold text-white transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl glass-pill hover:bg-white/85 text-sm font-semibold text-slate-800 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Go Back</span>
@@ -54,7 +55,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ requestedPath, onGoH
             id="not-found-home-btn"
             type="button"
             onClick={onGoHome}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white shadow-lg transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl glass-jewel-emerald text-sm font-bold text-white transition-colors cursor-pointer"
           >
             <Home className="w-4 h-4" />
             <span>Return to Academiq Home</span>

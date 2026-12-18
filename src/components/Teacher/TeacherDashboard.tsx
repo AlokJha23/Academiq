@@ -124,13 +124,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
           </div>
         </div>
 
-        {/* Quick stat frosted panel on right */}
-        <div className="hidden lg:flex absolute right-8 top-1/2 -translate-y-1/2 bg-white/15 backdrop-blur-xl border border-white/25 rounded-2xl p-4 gap-6 text-center shadow-lg">
+        {/* Quick stat crystal Liquid Glass panel on right */}
+        <div className="hidden lg:flex absolute right-8 top-1/2 -translate-y-1/2 bg-white/18 backdrop-blur-2xl border border-white/35 rounded-2xl p-4 gap-6 text-center shadow-[0_14px_32px_-10px_rgba(0,0,0,0.28),inset_0_1.5px_0_rgba(255,255,255,0.45)]">
           <div>
             <span className="block text-2xl font-black text-white tabular-nums">{stats?.total_students || 0}</span>
             <span className="text-[11px] text-indigo-100">{t('dash.totalStudents')}</span>
           </div>
-          <div className="border-l border-white/20 pl-6">
+          <div className="border-l border-white/25 pl-6">
             <span className="block text-2xl font-black text-emerald-300 tabular-nums">{stats?.average_class_performance || 88}%</span>
             <span className="text-[11px] text-indigo-100">{t('dash.overallScore')}</span>
           </div>
@@ -267,7 +267,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
 
       {/* Primary 8 Quick Action Buttons */}
       <div>
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">
           {t('dash.quickActions')}
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
@@ -275,12 +275,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-add-student"
             type="button"
             onClick={() => onNavigate('students')}
-            className="p-3 bg-white hover:bg-indigo-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 group-hover:bg-indigo-600 group-hover:text-white text-indigo-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-300/45 group-hover:bg-indigo-600 group-hover:text-white text-indigo-700 flex items-center justify-center transition-colors">
               <Users className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-indigo-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-indigo-700">
               Add Student
             </span>
           </button>
@@ -289,12 +289,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-take-attendance"
             type="button"
             onClick={() => onNavigate('attendance')}
-            className="p-3 bg-white hover:bg-emerald-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 group-hover:bg-emerald-600 group-hover:text-white text-emerald-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-300/45 group-hover:bg-emerald-600 group-hover:text-white text-emerald-700 flex items-center justify-center transition-colors">
               <CalendarCheck className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-emerald-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-emerald-700">
               Attendance
             </span>
           </button>
@@ -303,12 +303,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-upload-notes"
             type="button"
             onClick={() => onNavigate('notes')}
-            className="p-3 bg-white hover:bg-blue-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-blue-50 group-hover:bg-blue-600 group-hover:text-white text-blue-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-300/45 group-hover:bg-blue-600 group-hover:text-white text-blue-700 flex items-center justify-center transition-colors">
               <BookOpen className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-blue-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-blue-700">
               Upload Notes
             </span>
           </button>
@@ -317,12 +317,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-create-assignment"
             type="button"
             onClick={() => onNavigate('assignments')}
-            className="p-3 bg-white hover:bg-amber-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-amber-50 group-hover:bg-amber-600 group-hover:text-white text-amber-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-300/45 group-hover:bg-amber-600 group-hover:text-white text-amber-700 flex items-center justify-center transition-colors">
               <FileCheck2 className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-amber-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-amber-700">
               Assignment
             </span>
           </button>
@@ -331,12 +331,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-create-test"
             type="button"
             onClick={() => onNavigate('tests')}
-            className="p-3 bg-white hover:bg-purple-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-purple-50 group-hover:bg-purple-600 group-hover:text-white text-purple-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/15 border border-purple-300/45 group-hover:bg-purple-600 group-hover:text-white text-purple-700 flex items-center justify-center transition-colors">
               <HelpCircle className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-purple-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-purple-700">
               Create Test
             </span>
           </button>
@@ -345,12 +345,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-add-announcement"
             type="button"
             onClick={() => onNavigate('announcements')}
-            className="p-3 bg-white hover:bg-rose-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-rose-50 group-hover:bg-rose-600 group-hover:text-white text-rose-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-300/45 group-hover:bg-rose-600 group-hover:text-white text-rose-700 flex items-center justify-center transition-colors">
               <Megaphone className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-rose-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-rose-700">
               Announce
             </span>
           </button>
@@ -359,12 +359,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-enter-marks"
             type="button"
             onClick={() => onNavigate('marks')}
-            className="p-3 bg-white hover:bg-emerald-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 group-hover:bg-emerald-600 group-hover:text-white text-emerald-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-300/45 group-hover:bg-emerald-600 group-hover:text-white text-emerald-700 flex items-center justify-center transition-colors">
               <Award className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-emerald-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-emerald-700">
               Enter Marks
             </span>
           </button>
@@ -373,12 +373,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             id="qa-faculty-hub"
             type="button"
             onClick={() => onNavigate('staff')}
-            className="p-3 bg-white hover:bg-indigo-50/60 border border-slate-200 rounded-xl text-center flex flex-col items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer"
+            className="p-3 glass-card glass-card-hover rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 group-hover:bg-indigo-600 group-hover:text-white text-indigo-600 flex items-center justify-center transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-300/45 group-hover:bg-indigo-600 group-hover:text-white text-indigo-700 flex items-center justify-center transition-colors">
               <Building2 className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-indigo-600">
+            <span className="text-[11px] font-semibold text-slate-800 group-hover:text-indigo-700">
               Faculty Hub
             </span>
           </button>
@@ -447,16 +447,16 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
       {/* Two Column Layout: Recent Submissions & Announcements */}
       <div className="grid lg:grid-cols-12 gap-6">
         {/* Left: Recent Submissions / Action Table */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div className="lg:col-span-7 glass-panel rounded-3xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Recent Student Submissions</h3>
-              <p className="text-xs text-slate-500">Homework and tasks submitted for grading</p>
+              <p className="text-xs text-slate-600">Homework and tasks submitted for grading</p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('assignments')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+              className="text-xs font-semibold text-indigo-700 hover:text-indigo-900 flex items-center gap-1 cursor-pointer"
             >
               <span>View all</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -467,28 +467,28 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-400 font-semibold uppercase">
+                  <tr className="border-b border-white/70 text-slate-500 font-semibold uppercase">
                     <th className="py-2.5 px-3">Student</th>
                     <th className="py-2.5 px-3">Submitted At</th>
                     <th className="py-2.5 px-3">Status</th>
                     <th className="py-2.5 px-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/55">
                   {stats.recent_submissions.map((sub: any) => (
-                    <tr key={sub.id} className="hover:bg-slate-50">
+                    <tr key={sub.id} className="hover:bg-white/45 transition-colors">
                       <td className="py-3 px-3 font-semibold text-slate-900">
-                        {sub.student_name} <span className="text-slate-400 font-normal">(Roll #{sub.student_roll})</span>
+                        {sub.student_name} <span className="text-slate-500 font-normal">(Roll #{sub.student_roll})</span>
                       </td>
-                      <td className="py-3 px-3 text-slate-500">
+                      <td className="py-3 px-3 text-slate-600">
                         {new Date(sub.submitted_at).toLocaleDateString()}
                       </td>
                       <td className="py-3 px-3">
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                             sub.status === 'graded'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'bg-emerald-500/15 text-emerald-800 border border-emerald-300/50'
+                              : 'bg-amber-500/15 text-amber-800 border border-amber-300/50'
                           }`}
                         >
                           {sub.status}
@@ -498,7 +498,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
                         <button
                           type="button"
                           onClick={() => onNavigate('assignments', sub.assignment_id)}
-                          className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded text-xs font-semibold cursor-pointer"
+                          className="px-2.5 py-1 glass-pill hover:bg-white/85 text-indigo-800 rounded-lg text-xs font-semibold cursor-pointer"
                         >
                           Grade
                         </button>
@@ -509,7 +509,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
               </table>
             </div>
           ) : (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="p-8 text-center text-xs text-slate-500">
               No recent submissions pending evaluation.
             </div>
           )}
@@ -517,7 +517,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
 
         {/* Right: Announcements Ticker & Active Resources */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <div className="glass-panel rounded-3xl p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Megaphone className="w-4 h-4 text-rose-500" />
@@ -526,7 +526,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
               <button
                 type="button"
                 onClick={() => onNavigate('announcements')}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                className="text-xs font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer"
               >
                 Post New
               </button>
@@ -537,17 +537,17 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
                 {announcements.map((ann) => (
                   <div
                     key={ann.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs"
+                    className="p-3 rounded-2xl glass-card text-xs"
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-semibold text-slate-900 truncate">{ann.title}</span>
                       <span
                         className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
                           ann.priority === 'urgent'
-                            ? 'bg-red-100 text-red-800'
+                            ? 'bg-red-500/15 text-red-800'
                             : ann.priority === 'important'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-200 text-slate-700'
+                            ? 'bg-amber-500/15 text-amber-800'
+                            : 'bg-white/60 text-slate-700'
                         }`}
                       >
                         {ann.priority}
@@ -560,7 +560,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-400 text-center py-4">No active announcements.</p>
+              <p className="text-xs text-slate-500 text-center py-4">No active announcements.</p>
             )}
           </div>
         </div>
