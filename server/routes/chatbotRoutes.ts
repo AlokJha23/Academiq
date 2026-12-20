@@ -1,7 +1,8 @@
+import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { getDB, saveDB } from '../db';
-import { JWT_SECRET, TokenPayload } from '../auth';
+import { validateAuthenticatedToken } from '../auth';
+import { cleanString, createRateLimiter } from '../security';
 import {
   generateSmartChatbotReply,
   SmartChatContext,
@@ -15,6 +16,20 @@ import {
 
 export const chatbotRouter = Router();
 
+const chatMessageLimiter = createRateLimiter({
+  name: 'chatbot_msg',
+  windowMs: 60 * 1000,
+  max: 30,
+  message: 'Too many messages sent. Please wait a moment and try again.',
+});
+
+const chatContactLimiter = createRateLimiter({
+  name: 'chatbot_contact',
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many contact submissions. Please wait a few minutes.',
+});
+
 interface OptionalUserContext extends SmartChatContext {
   userId?: string;
   email?: string;
@@ -22,18 +37,14 @@ interface OptionalUserContext extends SmartChatContext {
 
 async function resolveOptionalContext(req: Request): Promise<OptionalUserContext> {
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
   if (!token) return {};
 
-  const db = getDB();
-  let decoded: TokenPayload | null = null;
-  try {
-    decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
-  } catch {
-    return {};
-  }
+  const check = validateAuthenticatedToken(token);
+  if (!check.ok) return {};
 
-  const dbUser = db.users.find((u) => u.id === decoded?.userId);
+  const db = getDB();
+  const dbUser = db.users.find((u) => u.id === check.payload.userId);
   if (!dbUser) return {};
 
   const decodedUserId = dbUser.id;
@@ -117,12 +128,12 @@ async function resolveOptionalContext(req: Request): Promise<OptionalUserContext
 }
 
 function upsertChatSession(params: {
-  sessionId?: string;
+  sessionId?: unknown;
   ctx: OptionalUserContext;
-  visitorName?: string;
-  visitorEmail?: string;
-  visitorPhone?: string;
-  visitorStatus?: string;
+  visitorName?: unknown;
+  visitorEmail?: unknown;
+  visitorPhone?: unknown;
+  visitorStatus?: unknown;
   infoSubmitted?: boolean;
 }) {
   const db = getDB();
@@ -131,40 +142,39 @@ function upsertChatSession(params: {
   }
 
   const now = new Date().toISOString();
-  const cleanSessionId =
-    typeof params.sessionId === 'string' && params.sessionId.trim()
-      ? params.sessionId.trim().slice(0, 100)
-      : `csess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const candidateId =
+    typeof params.sessionId === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(params.sessionId.trim())
+      ? params.sessionId.trim()
+      : '';
 
-  let session = db.chat_sessions.find((s) => s.id === cleanSessionId);
+  let session = candidateId ? db.chat_sessions.find((s) => s.id === candidateId) : undefined;
 
-  const resolvedName =
-    (params.visitorName && params.visitorName.trim()) ||
-    params.ctx.name ||
-    session?.visitor_name ||
-    'Guest Visitor';
-  const resolvedEmail =
-    (params.visitorEmail && params.visitorEmail.trim()) ||
-    params.ctx.email ||
-    session?.visitor_email ||
-    '';
-  const resolvedPhone =
-    (params.visitorPhone && params.visitorPhone.trim()) ||
-    session?.visitor_phone ||
-    '';
-  const resolvedStatus =
-    (params.visitorStatus && params.visitorStatus.trim()) ||
-    session?.visitor_status ||
-    params.ctx.role ||
-    'Visitor';
+  // Prevent IDOR: never allow a visitor or different user to hijack an existing user-bound chat session
+  if (session && session.user_id && session.user_id !== params.ctx.userId) {
+    session = undefined;
+  }
+
+  const cleanVisitorName = cleanString(params.visitorName, 120);
+  const cleanVisitorEmail = cleanString(params.visitorEmail, 160);
+  const cleanVisitorPhone = cleanString(params.visitorPhone, 40);
+  const cleanVisitorStatus = cleanString(params.visitorStatus, 60);
+
+  const resolvedName = cleanVisitorName || params.ctx.name || session?.visitor_name || 'Guest Visitor';
+  const resolvedEmail = cleanVisitorEmail || params.ctx.email || session?.visitor_email || '';
+  const resolvedPhone = cleanVisitorPhone || session?.visitor_phone || '';
+  const resolvedStatus = cleanVisitorStatus || session?.visitor_status || params.ctx.role || 'Visitor';
 
   if (!session) {
+    const safeNewId =
+      candidateId && !db.chat_sessions.some((s) => s.id === candidateId)
+        ? candidateId
+        : `csess_${crypto.randomUUID()}`;
     session = {
-      id: cleanSessionId,
-      visitor_name: resolvedName.slice(0, 120),
-      visitor_email: resolvedEmail.slice(0, 160),
-      visitor_phone: resolvedPhone.slice(0, 40),
-      visitor_status: resolvedStatus.slice(0, 60),
+      id: safeNewId,
+      visitor_name: resolvedName,
+      visitor_email: resolvedEmail,
+      visitor_phone: resolvedPhone,
+      visitor_status: resolvedStatus,
       user_id: params.ctx.userId || '',
       user_role: params.ctx.role || 'GUEST',
       academy_id: '',
@@ -177,10 +187,10 @@ function upsertChatSession(params: {
     };
     db.chat_sessions.unshift(session);
   } else {
-    session.visitor_name = resolvedName.slice(0, 120);
-    if (resolvedEmail) session.visitor_email = resolvedEmail.slice(0, 160);
-    if (resolvedPhone) session.visitor_phone = resolvedPhone.slice(0, 40);
-    if (resolvedStatus) session.visitor_status = resolvedStatus.slice(0, 60);
+    session.visitor_name = resolvedName;
+    if (resolvedEmail) session.visitor_email = resolvedEmail;
+    if (resolvedPhone) session.visitor_phone = resolvedPhone;
+    if (resolvedStatus) session.visitor_status = resolvedStatus;
     if (params.ctx.userId) session.user_id = params.ctx.userId;
     if (params.ctx.role) session.user_role = params.ctx.role;
     if (params.ctx.academyName) session.academy_name = params.ctx.academyName;
@@ -195,7 +205,6 @@ function upsertChatSession(params: {
   return session;
 }
 
-// Detect whether the live backend is published and AI mode is active
 chatbotRouter.get('/status', (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.json({
@@ -205,8 +214,7 @@ chatbotRouter.get('/status', (_req: Request, res: Response) => {
   });
 });
 
-// Silently track when a user opens the assistant
-chatbotRouter.post('/open', async (req: Request, res: Response) => {
+chatbotRouter.post('/open', chatMessageLimiter, async (req: Request, res: Response) => {
   try {
     const { sessionId, visitorName, visitorEmail, visitorPhone, visitorStatus } = req.body || {};
     const ctx = await resolveOptionalContext(req);
@@ -225,14 +233,13 @@ chatbotRouter.post('/open', async (req: Request, res: Response) => {
   }
 });
 
-// Save visitor / student / parent contact inquiry
-chatbotRouter.post('/contact', async (req: Request, res: Response) => {
+chatbotRouter.post('/contact', chatContactLimiter, async (req: Request, res: Response) => {
   try {
     const { sessionId, name, email, phone, status } = req.body || {};
-    const cleanName = typeof name === 'string' ? name.trim() : '';
-    const cleanEmail = typeof email === 'string' ? email.trim() : '';
-    const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
-    const cleanStatus = typeof status === 'string' ? status.trim() : '';
+    const cleanName = cleanString(name, 120);
+    const cleanEmail = cleanString(email, 160);
+    const cleanPhone = cleanString(phone, 40);
+    const cleanStatus = cleanString(status, 60);
 
     if (!cleanName) {
       res.status(400).json({ error: 'Name is required to submit your contact details.' });
@@ -246,11 +253,11 @@ chatbotRouter.post('/contact', async (req: Request, res: Response) => {
     }
 
     const contactEntry = {
-      id: `chatc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: cleanName.slice(0, 120),
-      email: cleanEmail.slice(0, 160),
-      phone: cleanPhone.slice(0, 40),
-      status: cleanStatus.slice(0, 60) || ctx.role || 'Visitor',
+      id: `chatc_${crypto.randomUUID()}`,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      status: cleanStatus || ctx.role || 'Visitor',
       role: ctx.role || 'GUEST',
       academy_id: '',
       academy_name: ctx.academyName || 'Academiq',
@@ -274,16 +281,13 @@ chatbotRouter.post('/contact', async (req: Request, res: Response) => {
     });
 
     saveDB();
-
     res.status(201).json({ success: true, contact: contactEntry });
-  } catch (err: any) {
-    console.error('Chatbot contact save error:', err);
+  } catch {
     res.status(500).json({ error: 'Could not save contact details. Please try again.' });
   }
 });
 
-// Handle multi-turn assistant messages via AI when published/configured, or Manual Mode when unpublished/offline
-chatbotRouter.post('/message', async (req: Request, res: Response) => {
+chatbotRouter.post('/message', chatMessageLimiter, async (req: Request, res: Response) => {
   try {
     const {
       sessionId,
@@ -295,15 +299,10 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
       visitorStatus,
       forceManual,
     } = req.body || {};
-    const cleanMessage = typeof message === 'string' ? message.trim() : '';
+    const cleanMessage = cleanString(message, 4000);
 
     if (!cleanMessage) {
       res.status(400).json({ error: 'Please enter a message.' });
-      return;
-    }
-
-    if (cleanMessage.length > 4000) {
-      res.status(400).json({ error: 'Message is too long. Please keep it under 4000 characters.' });
       return;
     }
 
@@ -311,16 +310,16 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
     const session = upsertChatSession({
       sessionId,
       ctx,
-      visitorName: typeof visitorName === 'string' ? visitorName : undefined,
-      visitorEmail: typeof visitorEmail === 'string' ? visitorEmail : undefined,
-      visitorPhone: typeof visitorPhone === 'string' ? visitorPhone : undefined,
-      visitorStatus: typeof visitorStatus === 'string' ? visitorStatus : undefined,
+      visitorName,
+      visitorEmail,
+      visitorPhone,
+      visitorStatus,
       infoSubmitted: Boolean(visitorName || visitorEmail || visitorPhone),
     });
 
     const userMsgTimestamp = new Date().toISOString();
     session.messages.push({
-      id: `cmsg_${Date.now()}_u`,
+      id: `cmsg_${crypto.randomUUID()}`,
       role: 'user',
       text: cleanMessage,
       timestamp: userMsgTimestamp,
@@ -333,14 +332,14 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
           .filter((turn) => turn && typeof turn.text === 'string' && turn.text.trim())
           .map((turn) => ({
             role: turn.role === 'assistant' || turn.role === 'model' ? 'assistant' : 'user',
-            text: turn.text.trim().slice(0, 4000),
+            text: cleanString(turn.text, 4000),
           }))
       : [];
 
     const enrichedContext: SmartChatContext = {
       ...ctx,
-      name: ctx.name || (typeof visitorName === 'string' ? visitorName.trim() : undefined),
-      visitorStatus: typeof visitorStatus === 'string' ? visitorStatus.trim() : undefined,
+      name: ctx.name || cleanString(visitorName, 120) || undefined,
+      visitorStatus: cleanString(visitorStatus, 60) || undefined,
     };
 
     let replyText = '';
@@ -357,7 +356,6 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
         mode = 'ai';
       } catch (aiErr: any) {
         if (aiErr instanceof GeminiAssistantError && aiErr.isOfflineNetwork) {
-          // Server is offline / cannot reach AI endpoint -> seamlessly switch to Manual Mode
           replyText = generateSmartChatbotReply({
             message: cleanMessage,
             history: normalizedHistory,
@@ -365,18 +363,16 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
           });
           mode = 'manual';
         } else {
-          // Propagate explicit API errors (400/403/429/404) so client knows instead of silently masking
           const status = aiErr instanceof GeminiAssistantError ? aiErr.status : 502;
           saveDB();
           res.status(status).json({
-            error: aiErr?.message || 'AI Assistant could not respond right now.',
+            error: 'Assistant could not respond right now. Please try again.',
             canFallbackManual: true,
           });
           return;
         }
       }
     } else {
-      // App is unpublished / no API key configured / manual requested -> Manual built-in engine
       replyText = generateSmartChatbotReply({
         message: cleanMessage,
         history: normalizedHistory,
@@ -387,7 +383,7 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
 
     const replyTimestamp = new Date().toISOString();
     session.messages.push({
-      id: `cmsg_${Date.now()}_a`,
+      id: `cmsg_${crypto.randomUUID()}`,
       role: 'assistant',
       text: replyText,
       timestamp: replyTimestamp,
@@ -400,8 +396,7 @@ chatbotRouter.post('/message', async (req: Request, res: Response) => {
       timestamp: replyTimestamp,
       mode,
     });
-  } catch (err: any) {
-    console.error('Chatbot message error:', err);
+  } catch {
     res.status(500).json({
       error: 'Unable to process message right now. Please try again.',
     });

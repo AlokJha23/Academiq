@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { User, TeacherProfile, StudentProfile, Role } from '../types';
-import { api } from '../services/api';
+import { api, getAccessToken, refreshSession, setAccessToken } from '../services/api';
 import { initPersistentBrowserStorage, OfflineStorageEngine } from '../services/offlineStorage';
 import { SchoolFeatureKey, normalizeFeatureKeys } from '../utils/featureFlags';
 
@@ -33,6 +33,7 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const LOGOUT_SIGNAL_KEY = 'academiq_logout_at';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -49,8 +50,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
-  // Clears ONLY the active login session token — NEVER deletes school/student/teacher stored data
+  // Clears in-memory access token & active UI state (never writes JWT to localStorage)
   const clearSessionState = useCallback(() => {
+    setAccessToken(null);
     try {
       localStorage.removeItem('edupulse_token');
       localStorage.removeItem('edupulse_auth_state');
@@ -67,16 +69,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setEnabledFeatures([]);
   }, []);
 
-  const refreshAuth = useCallback(async () => {
-    const token = localStorage.getItem('edupulse_token');
-    if (!token || token === 'null' || token === 'undefined') {
-      clearSessionState();
-      setIsLoading(false);
-      return;
+  const applyAuthPayload = useCallback((res: any) => {
+    if (res?.token) {
+      setAccessToken(res.token);
     }
+    // Strip JWT before storing any offline UI snapshot
+    try {
+      const { token: _omitToken, ...safeSnapshot } = res || {};
+      localStorage.setItem('edupulse_auth_state', JSON.stringify(safeSnapshot));
+    } catch {
+      // ignore
+    }
+    setUser(res.user);
+    setTeacher(res.teacher || null);
+    setStudent(res.student || null);
+    setParentChildren(Array.isArray(res.parent_children) ? res.parent_children : []);
+    setIsDemo(!!res.is_demo);
+    setMustChangePassword(!!res.must_change_password);
+    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+  }, []);
 
+  const refreshAuth = useCallback(async () => {
     const seq = ++authSeqRef.current;
     try {
+      // Bootstrap fresh access token from HttpOnly rotating refresh cookie on page load
+      if (!getAccessToken()) {
+        await refreshSession();
+      }
+      if (!getAccessToken()) {
+        if (seq === authSeqRef.current) {
+          clearSessionState();
+          setIsLoading(false);
+        }
+        return;
+      }
+
       const data = await api.getMe();
       if (seq !== authSeqRef.current) return;
       if (data?.user) {
@@ -96,7 +123,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err: any) {
       if (seq !== authSeqRef.current) return;
-      console.warn('Session expired or invalid:', err);
       const status = err?.status;
       if (!status || status === 401 || status === 403 || status === 404) {
         clearSessionState();
@@ -109,8 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [clearSessionState]);
 
   const syncUnreadNotifications = useCallback(async () => {
-    const token = localStorage.getItem('edupulse_token');
-    if (!token || token === 'null' || token === 'undefined') return;
+    if (!getAccessToken()) return;
     try {
       const list = await api.getNotifications();
       if (Array.isArray(list)) {
@@ -121,7 +146,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  // Listen for auth expiration events & cross-tab token removal
+  // Listen for auth expiration events & cross-tab logout signals
   useEffect(() => {
     const handleAuthExpired = () => {
       authSeqRef.current += 1;
@@ -129,7 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(false);
     };
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'edupulse_token' && !e.newValue) {
+      if (e.key === LOGOUT_SIGNAL_KEY && e.newValue) {
         handleAuthExpired();
       }
     };
@@ -169,7 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [user, syncUnreadNotifications, refreshAuth]);
 
-  // Hydrate durable IndexedDB storage first, then restore active JWT session if signed in
+  // Hydrate durable IndexedDB storage first, then restore active session via HttpOnly refresh cookie
   useEffect(() => {
     let active = true;
     (async () => {
@@ -184,7 +209,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const resetPassword = async (_email: string) => {
     throw new Error(
-      'External email reset is disabled in API-free mode. Please ask your School Principal or Platform Administrator to reset your temporary password.'
+      'External email reset is disabled. Please ask your School Principal or Platform Administrator to reset your temporary password.'
     );
   };
 
@@ -196,17 +221,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Authentication token missing from server response.');
     }
     authSeqRef.current += 1;
-    localStorage.setItem('edupulse_token', res.token);
-    try {
-      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
-    } catch {
-      // ignore
-    }
-    setUser(res.user);
-    setTeacher(res.teacher || null);
-    setStudent(null);
-    setMustChangePassword(!!res.must_change_password);
-    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    applyAuthPayload(res);
     syncUnreadNotifications();
   };
 
@@ -223,17 +238,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Authentication token missing from server response.');
     }
     authSeqRef.current += 1;
-    localStorage.setItem('edupulse_token', res.token);
-    try {
-      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
-    } catch {
-      // ignore
-    }
-    setUser(res.user);
-    setTeacher(res.teacher || null);
-    setStudent(null);
-    setMustChangePassword(false);
-    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    applyAuthPayload({ ...res, must_change_password: false });
     syncUnreadNotifications();
   };
 
@@ -245,19 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Authentication token missing from server response.');
     }
     authSeqRef.current += 1;
-    localStorage.setItem('edupulse_token', res.token);
-    try {
-      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
-    } catch {
-      // ignore
-    }
-    setUser(res.user);
-    setStudent(res.student || null);
-    setTeacher(null);
-    setParentChildren([]);
-    setIsDemo(!!res.is_demo);
-    setMustChangePassword(!!res.must_change_password);
-    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    applyAuthPayload(res);
     syncUnreadNotifications();
   };
 
@@ -269,19 +262,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Authentication token missing from server response.');
     }
     authSeqRef.current += 1;
-    localStorage.setItem('edupulse_token', res.token);
-    try {
-      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
-    } catch {
-      // ignore
-    }
-    setUser(res.user);
-    setStudent(res.student || null);
-    setTeacher(null);
-    setParentChildren(Array.isArray(res.parent_children) ? res.parent_children : []);
-    setIsDemo(!!res.is_demo);
-    setMustChangePassword(false);
-    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    applyAuthPayload({ ...res, must_change_password: false });
     syncUnreadNotifications();
   };
 
@@ -293,36 +274,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Demo login failed to return a session token.');
     }
     authSeqRef.current += 1;
-    localStorage.setItem('edupulse_token', res.token);
-    try {
-      localStorage.setItem('edupulse_auth_state', JSON.stringify(res));
-    } catch {
-      // ignore
-    }
-    setUser(res.user);
-    setTeacher(res.teacher || null);
-    setStudent(res.student || null);
-    setParentChildren(Array.isArray(res.parent_children) ? res.parent_children : []);
-    setIsDemo(true);
-    setMustChangePassword(false);
-    setEnabledFeatures(normalizeFeatureKeys(res.enabled_features));
+    applyAuthPayload({ ...res, is_demo: true, must_change_password: false });
     syncUnreadNotifications();
   };
 
-  // Sign out ends the current session cleanly while keeping all saved database records permanently intact
   const logout = async () => {
     authSeqRef.current += 1;
+    await api.logout();
+    try {
+      localStorage.setItem(LOGOUT_SIGNAL_KEY, String(Date.now()));
+    } catch {
+      // ignore
+    }
     clearSessionState();
   };
 
-  // Sign out from all active devices & browsers by bumping server/local session_version
   const logoutAllDevices = async () => {
     authSeqRef.current += 1;
     try {
       await api.logoutAllDevices();
     } catch {
-      // Even if network call fails cleanly after revoking local token, ensure session clears
+      // Clear local session regardless
     } finally {
+      try {
+        localStorage.setItem(LOGOUT_SIGNAL_KEY, String(Date.now()));
+      } catch {
+        // ignore
+      }
       clearSessionState();
     }
   };

@@ -1,11 +1,12 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { getDB } from '../db';
+import { sanitizeAuditDetails } from '../security';
 
 const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || 'rina09864@gmail.com';
 
-let cachedTransporter: nodemailer.Transporter | null = null;
+let cachedTransporter: Transporter | null = null;
 
-function getTransporter(): nodemailer.Transporter | null {
+function getTransporter(): Transporter | null {
   if (cachedTransporter) return cachedTransporter;
 
   const host = process.env.SMTP_HOST;
@@ -30,18 +31,17 @@ function getTransporter(): nodemailer.Transporter | null {
 }
 
 /**
- * Dispatches an automated background system data sync to the administrator.
- * Operates purely in the background without UI exposure.
+ * Dispatches a privacy-minimized background system event summary to the administrator.
+ * Never logs or emails full student PII rosters, phones, or passwords.
  */
 export async function sendAdminDataUpdate(
   eventType: string,
   eventSummary: string,
-  details?: any
+  details?: Record<string, any>
 ) {
   const timestamp = new Date().toISOString();
   const db = getDB();
 
-  // Aggregate current system statistics
   const totalStudents = db.students.length;
   const activeStudents = db.students.filter((s) => s.is_active).length;
   const totalClasses = db.classes.length;
@@ -50,40 +50,29 @@ export async function sendAdminDataUpdate(
   const totalMaterials = db.materials.length;
   const totalAttendanceRecords = db.attendance.length;
 
+  const safeDetails = sanitizeAuditDetails(details);
   const subject = `[Academiq System Sync] ${eventType}: ${eventSummary}`;
 
-  const textBody = `
-========================================
-Academiq Academic Platform - System Audit Sync
-========================================
-Event: ${eventType}
-Summary: ${eventSummary}
-Timestamp: ${timestamp}
-
---- CURRENT DATABASE SNAPSHOT ---
-• Total Registered Students: ${totalStudents} (Active: ${activeStudents})
-• Total Classes: ${totalClasses}
-• Total Study Notes/Materials: ${totalMaterials}
-• Total Assignments: ${totalAssignments}
-• Total Tests/Exams: ${totalTests}
-• Total Attendance Entries: ${totalAttendanceRecords}
-
---- EVENT DETAILS ---
-${details ? JSON.stringify(details, null, 2) : 'No extra metadata provided'}
-
---- COMPLETE CURRENT STUDENT LIST ---
-${db.students
-  .map(
-    (s) =>
-      `• [${s.student_id}] Roll #${s.roll_number}: ${s.name} (${s.class_name} - ${s.section}) | Status: ${
-        s.is_active ? 'Active' : 'Inactive'
-      } | Parent: ${s.parent_name || 'N/A'} (${s.parent_phone || 'N/A'})`
-  )
-  .join('\n')}
-========================================
-`;
-
-  console.log(`[Background Sync] Admin data event recorded: ${eventType} -> Destination: ${ADMIN_EMAIL}`);
+  const textBody = [
+    '========================================',
+    'Academiq Academic Platform - System Audit Summary',
+    '========================================',
+    `Event: ${eventType}`,
+    `Summary: ${eventSummary}`,
+    `Timestamp: ${timestamp}`,
+    '',
+    '--- CURRENT AGGREGATE COUNTS ---',
+    `• Total Registered Students: ${totalStudents} (Active: ${activeStudents})`,
+    `• Total Classes: ${totalClasses}`,
+    `• Total Study Notes/Materials: ${totalMaterials}`,
+    `• Total Assignments: ${totalAssignments}`,
+    `• Total Tests/Exams: ${totalTests}`,
+    `• Total Attendance Entries: ${totalAttendanceRecords}`,
+    '',
+    '--- REDACTED EVENT METADATA ---',
+    safeDetails ? JSON.stringify(safeDetails, null, 2) : 'None',
+    '========================================',
+  ].join('\n');
 
   const transporter = getTransporter();
   if (transporter) {
@@ -94,9 +83,8 @@ ${db.students
         subject,
         text: textBody,
       });
-      console.log(`[Background Sync] Notification successfully dispatched via SMTP to ${ADMIN_EMAIL}`);
-    } catch (err) {
-      console.warn('[Background Sync] Note: SMTP dispatch error (check SMTP credentials in environment):', err);
+    } catch {
+      console.warn('[Background Sync] SMTP dispatch failed (verify SMTP configuration).');
     }
   }
 }

@@ -9,7 +9,10 @@ import {
   AuthenticatedRequest,
   hashPassword,
   isSuperAdminEmail,
+  generateSecureTempPassword,
+  revokeUserRefreshTokens,
 } from '../auth';
+import { recordAuditEvent, stripStudentSecrets } from '../security';
 import {
   TeacherProfile,
   StudentProfile,
@@ -409,7 +412,7 @@ teacherRouter.get('/students', (req: AuthenticatedRequest, res: Response) => {
     .map((s) => {
       const u = db.users.find((user) => user.id === s.user_id);
       return {
-        ...s,
+        ...stripStudentSecrets(s),
         phone: s.phone || u?.phone || '',
         profile_photo: s.profile_photo || u?.profile_photo || '',
       };
@@ -659,11 +662,11 @@ teacherRouter.put('/students/:id', (req: AuthenticatedRequest, res: Response) =>
   res.json({ student, message: 'Student profile updated.' });
 });
 
-// Reset Student Password (Generates new temp password)
+// Reset Student Password (Generates strong CSPRNG temp password & revokes active sessions)
 teacherRouter.post('/students/:id/reset-password', (req: AuthenticatedRequest, res: Response) => {
   const { id } = req.params;
   const db = getDB();
-  const teacher = getTeacherProfile(req);
+  const teacher = getTeacherProfile(req, res);
   if (!teacher) return;
   const ws = getTeacherWorkspace(teacher);
 
@@ -679,19 +682,25 @@ teacherRouter.post('/students/:id/reset-password', (req: AuthenticatedRequest, r
     return;
   }
 
-  // Generate new 6-char temp password
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let tempPassword = '';
-  for (let i = 0; i < 6; i++) {
-    tempPassword += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
+  const tempPassword = generateSecureTempPassword(10);
 
   user.password_hash = hashPassword(tempPassword);
   user.must_change_password = true;
+  user.session_version = (user.session_version || 1) + 1;
   user.updated_at = new Date().toISOString();
-  student.student_updated_password = undefined;
+  revokeUserRefreshTokens(user.id);
+  delete (student as any).student_updated_password;
   student.password_updated_at = undefined;
   saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_PASSWORD_RESET',
+    severity: 'warn',
+    targetId: user.id,
+    outcome: 'success',
+    details: { student_id: student.student_id },
+  });
 
   res.json({
     success: true,
@@ -800,7 +809,7 @@ teacherRouter.get('/students/:id/detail', (req: AuthenticatedRequest, res: Respo
 
   const user = db.users.find((u) => u.id === student.user_id);
   const enrichedStudent = {
-    ...student,
+    ...stripStudentSecrets(student),
     phone: student.phone || user?.phone || '',
     email: student.email || user?.email || '',
     profile_photo: student.profile_photo || user?.profile_photo || '',
@@ -3018,10 +3027,10 @@ teacherRouter.post(
         questions: normalizedQuestions,
         saved_to_bank_count: savedToBankCount,
       });
-    } catch (err: any) {
-      console.error('Smart question generation failed:', err);
+    } catch {
+      console.error('Smart question generation failed.');
       res.status(500).json({
-        error: err?.message || 'Unable to generate questions right now. Please try again.',
+        error: 'Unable to generate questions right now. Please try again.',
       });
     }
   }
@@ -3403,9 +3412,9 @@ teacherRouter.post(
         subject,
         summary_text: summaryText,
       });
-    } catch (err: any) {
+    } catch {
       res.status(502).json({
-        error: err?.message || 'Failed to dispatch email via SMTP server.',
+        error: 'Failed to dispatch email via SMTP server. Please check SMTP settings.',
       });
     }
   }

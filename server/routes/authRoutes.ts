@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { Router, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { getDB, saveDB } from '../db';
 import {
   generateToken,
@@ -10,7 +10,29 @@ import {
   isSuperAdminEmail,
   getAcademyEnabledFeatures,
   recordUserLoginActivity,
+  issueRefreshToken,
+  setRefreshCookie,
+  clearRefreshCookie,
+  getRefreshTokenFromRequest,
+  rotateRefreshToken,
+  revokeRefreshTokenByRaw,
+  revokeUserRefreshTokens,
+  TokenPayload,
 } from '../auth';
+import {
+  checkLoginLockout,
+  clearFailedLogins,
+  cleanString,
+  createRateLimiter,
+  isValidEmail,
+  isValidPasswordInput,
+  recordAuditEvent,
+  recordFailedLogin,
+  stripStudentSecrets,
+  stripUserSecrets,
+  timingSafeEqualStr,
+  verifyCsrfOrigin,
+} from '../security';
 import {
   User,
   TeacherProfile,
@@ -23,28 +45,92 @@ import { ensureDemoWorkspace } from '../demoSeeder';
 
 export const authRouter = Router();
 
-// Authorized Master Faculty Passcode verification (uses TEACHER_SIGNUP_PASSCODE env or SHA-256 digest)
-const DEFAULT_FACULTY_PASSCODE_SHA256 =
-  '88f78aaa322af65063b7d18a40dc74f0614c898898a74e345b0b763627d55b57';
+// Dedicated auth rate limiters (brute-force protection)
+const loginRateLimiter = createRateLimiter({
+  name: 'auth_login',
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: 'Too many login attempts. Please wait 15 minutes before trying again.',
+});
 
-export function validateFacultyPasscode(passcode?: string): { valid: boolean; academy?: any } {
-  if (!passcode || typeof passcode !== 'string') return { valid: false };
+const passcodeRateLimiter = createRateLimiter({
+  name: 'auth_passcode',
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  message: 'Too many passcode verification attempts. Please try again later.',
+});
+
+const signupRateLimiter = createRateLimiter({
+  name: 'auth_signup',
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many registration attempts from this network. Please wait and try again.',
+});
+
+const refreshRateLimiter = createRateLimiter({
+  name: 'auth_refresh',
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: 'Too many token refresh requests. Please sign in again.',
+});
+
+const passwordChangeRateLimiter = createRateLimiter({
+  name: 'auth_password_change',
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  message: 'Too many password change attempts. Please try again later.',
+});
+
+const demoLoginRateLimiter = createRateLimiter({
+  name: 'auth_demo',
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many demo sign-in requests. Please wait a moment.',
+});
+
+/**
+ * Verifies the Faculty Authorization Passcode strictly from server-side config:
+ * 1) TEACHER_SIGNUP_PASSCODE env var (constant-time SHA-256 comparison)
+ * 2) Stored bcrypt hash in db.system_secrets.faculty_passcode_hash (set on first bootstrap)
+ * 3) If neither is set AND no teachers exist yet, returns { valid: true, isFirstRunBootstrap: true }
+ *    so a brand-new instance is not locked out (fail-closed once any teacher exists).
+ */
+export function validateFacultyPasscode(passcode?: unknown): {
+  valid: boolean;
+  academy?: any;
+  isFirstRunBootstrap?: boolean;
+  notConfigured?: boolean;
+} {
+  if (typeof passcode !== 'string') return { valid: false };
   const trimmed = passcode.trim();
-  if (!trimmed) return { valid: false };
+  if (trimmed.length < 4 || trimmed.length > 72) return { valid: false };
 
   const envPasscode = (process.env.TEACHER_SIGNUP_PASSCODE || '').trim();
-  const expectedDigest = envPasscode
-    ? crypto.createHash('sha256').update(envPasscode).digest('hex')
-    : DEFAULT_FACULTY_PASSCODE_SHA256;
-  const candidateDigest = crypto.createHash('sha256').update(trimmed).digest('hex');
-
-  if (
-    expectedDigest.length === candidateDigest.length &&
-    crypto.timingSafeEqual(Buffer.from(expectedDigest), Buffer.from(candidateDigest))
-  ) {
-    return { valid: true };
+  if (envPasscode) {
+    const expectedDigest = crypto.createHash('sha256').update(envPasscode).digest('hex');
+    const candidateDigest = crypto.createHash('sha256').update(trimmed).digest('hex');
+    return { valid: timingSafeEqualStr(expectedDigest, candidateDigest) };
   }
-  return { valid: false };
+
+  const db = getDB();
+  const storedHash = db.system_secrets?.faculty_passcode_hash;
+  if (storedHash) {
+    return { valid: verifyPassword(trimmed, storedHash) };
+  }
+
+  // First-run bootstrap only when zero teachers exist yet
+  if (db.teachers.length === 0) {
+    return { valid: true, isFirstRunBootstrap: true };
+  }
+
+  return { valid: false, notConfigured: true };
+}
+
+function issueAuthSession(req: Request, res: Response, payload: TokenPayload): string {
+  const token = generateToken(payload);
+  const { rawToken } = issueRefreshToken(payload);
+  setRefreshCookie(res, rawToken, req);
+  return token;
 }
 
 function resolveCanonicalAcademyBranding(db: ReturnType<typeof getDB>, refTeacher?: TeacherProfile | null) {
@@ -120,18 +206,27 @@ function hydrateTeacherWithBranding(db: ReturnType<typeof getDB>, teacher: Teach
 }
 
 // Verify Teacher/Faculty Passcode before allowing registration
-authRouter.post('/verify-teacher-passcode', (req, res) => {
-  const { passcode } = req.body;
-  if (!passcode) {
+authRouter.post('/verify-teacher-passcode', passcodeRateLimiter, (req, res) => {
+  const passcode = req.body?.passcode;
+  if (typeof passcode !== 'string' || !passcode.trim()) {
     res.status(400).json({ valid: false, error: 'Faculty authorization passcode is required.' });
     return;
   }
 
   const result = validateFacultyPasscode(passcode);
   if (!result.valid) {
-    res.status(403).json({
+    recordAuditEvent({
+      req,
+      event: 'AUTH_PASSCODE_FAILED',
+      severity: 'warn',
+      outcome: 'failure',
+      details: { reason: result.notConfigured ? 'not_configured' : 'mismatch' },
+    });
+    res.status(result.notConfigured ? 503 : 403).json({
       valid: false,
-      error: 'Invalid Faculty Authorization Passcode. Please contact your institution administrator.',
+      error: result.notConfigured
+        ? 'Faculty signup passcode is not configured on the server. Set TEACHER_SIGNUP_PASSCODE in environment secrets.'
+        : 'Invalid Faculty Authorization Passcode. Please contact your institution administrator.',
     });
     return;
   }
@@ -149,31 +244,54 @@ authRouter.post('/verify-teacher-passcode', (req, res) => {
 });
 
 // Teacher Login
-authRouter.post('/teacher/login', (req, res) => {
-  const { identifier, password } = req.body; // identifier can be teacher_id or email
+authRouter.post('/teacher/login', loginRateLimiter, (req, res) => {
+  const rawId = req.body?.identifier;
+  const password = req.body?.password;
 
-  if (!identifier || !password) {
+  if (typeof rawId !== 'string' || !rawId.trim() || typeof password !== 'string' || !password) {
     res.status(400).json({ error: 'Please enter Teacher ID / Email and password.' });
     return;
   }
 
-  const db = getDB();
-
-  // Find teacher profile by teacher_id or email
-  const teacher = db.teachers.find(
-    (t) =>
-      t.teacher_id.toLowerCase() === identifier.trim().toLowerCase() ||
-      t.email.toLowerCase() === identifier.trim().toLowerCase()
-  );
-
-  if (!teacher) {
-    res.status(401).json({ error: 'Teacher account not found with the provided credentials.' });
+  const identifier = cleanString(rawId, 160);
+  if (password.length > 72) {
+    res.status(401).json({ error: 'Invalid credentials.' });
     return;
   }
 
-  const user = db.users.find((u) => u.id === teacher.user_id);
-  if (!user || user.role?.toUpperCase() !== 'TEACHER') {
-    res.status(401).json({ error: 'Invalid teacher account.' });
+  const lock = checkLoginLockout(req, `teacher:${identifier}`);
+  if (lock.locked) {
+    res.setHeader('Retry-After', String(lock.retryAfterSec));
+    res.status(429).json({
+      error: `Account temporarily locked due to repeated failed attempts. Try again in ${Math.ceil(lock.retryAfterSec / 60)} minute(s).`,
+    });
+    return;
+  }
+
+  const db = getDB();
+  const lowerId = identifier.toLowerCase();
+
+  const teacher = db.teachers.find(
+    (t) => t.teacher_id.toLowerCase() === lowerId || t.email.toLowerCase() === lowerId
+  );
+  const user = teacher ? db.users.find((u) => u.id === teacher.user_id) : undefined;
+  const validRole = user && user.role?.toUpperCase() === 'TEACHER';
+
+  if (!teacher || !user || !validRole || !verifyPassword(password, user.password_hash)) {
+    const fail = recordFailedLogin(req, `teacher:${identifier}`);
+    recordAuditEvent({
+      req,
+      event: fail.locked ? 'AUTH_LOCKOUT' : 'AUTH_LOGIN_FAILED',
+      severity: fail.locked ? 'critical' : 'warn',
+      actorRole: 'TEACHER',
+      outcome: 'failure',
+      details: { portal: 'teacher', locked: fail.locked, attempts: fail.count },
+    });
+    res.status(fail.locked ? 429 : 401).json({
+      error: fail.locked
+        ? 'Too many failed attempts. Please wait a few minutes before trying again.'
+        : 'Invalid credentials.',
+    });
     return;
   }
 
@@ -194,11 +312,7 @@ authRouter.post('/teacher/login', (req, res) => {
     return;
   }
 
-  const isPasswordValid = verifyPassword(password, user.password_hash);
-  if (!isPasswordValid) {
-    res.status(401).json({ error: 'Incorrect password.' });
-    return;
-  }
+  clearFailedLogins(req, `teacher:${identifier}`);
 
   const hydratedTeacher = hydrateTeacherWithBranding(db, teacher);
   const enabledFeatures = getAcademyEnabledFeatures(hydratedTeacher.academy_id || hydratedTeacher.id);
@@ -208,9 +322,8 @@ authRouter.post('/teacher/login', (req, res) => {
     academyName: hydratedTeacher.academy_name || hydratedTeacher.institution,
     authMethod: 'password',
   });
-  saveDB();
 
-  const token = generateToken({
+  const payload: TokenPayload = {
     userId: user.id,
     role: user.role,
     teacherId: teacher.id,
@@ -218,13 +331,23 @@ authRouter.post('/teacher/login', (req, res) => {
     name: user.name,
     sessionVersion: user.session_version || 1,
     sessionId: loginEntry.id,
-  });
+  };
+  const token = issueAuthSession(req, res, payload);
+  saveDB();
 
-  const { password_hash, ...safeUser } = user;
+  recordAuditEvent({
+    req,
+    event: 'AUTH_LOGIN_SUCCESS',
+    actorUserId: user.id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    outcome: 'success',
+    details: { portal: 'teacher', session_id: loginEntry.id },
+  });
 
   res.json({
     token,
-    user: safeUser,
+    user: stripUserSecrets(user),
     teacher: hydratedTeacher,
     must_change_password: !!user.must_change_password,
     enabled_features: enabledFeatures,
@@ -235,7 +358,7 @@ authRouter.post('/teacher/login', (req, res) => {
 });
 
 // Teacher Sign Up (Guarded by Faculty Passcode with Multi-School Tenant Isolation)
-authRouter.post('/teacher/signup', (req, res) => {
+authRouter.post('/teacher/signup', signupRateLimiter, (req, res) => {
   const {
     name,
     teacher_id,
@@ -262,98 +385,114 @@ authRouter.post('/teacher/signup', (req, res) => {
     city_state,
     about,
     student_visible_fields,
-    registration_type, // 'new_school' | 'join_school'
+    registration_type,
     school_code,
     board,
     classes_taught,
     bio,
     faculty_passcode,
-  } = req.body;
+  } = req.body || {};
 
-  // Strict RBAC gate: verify faculty authorization passcode
   const passcodeCheck = validateFacultyPasscode(faculty_passcode);
   if (!passcodeCheck.valid) {
-    res.status(403).json({
-      error: 'Access Denied: Valid Faculty Security Passcode is required to register a Teacher account. Unauthorized access blocked.',
+    recordAuditEvent({
+      req,
+      event: 'AUTH_PASSCODE_FAILED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { flow: 'teacher_signup' },
+    });
+    res.status(passcodeCheck.notConfigured ? 503 : 403).json({
+      error: passcodeCheck.notConfigured
+        ? 'Faculty signup passcode is not configured on the server. Set TEACHER_SIGNUP_PASSCODE in environment secrets.'
+        : 'Access Denied: Valid Faculty Security Passcode is required to register a Teacher account.',
     });
     return;
   }
 
-  if (!name || !teacher_id || !email || !password || !subject || !institution) {
+  const cleanName = cleanString(name, 120);
+  const cleanTeacherId = cleanString(teacher_id, 40);
+  const cleanEmail = cleanString(email, 160).toLowerCase();
+  const cleanSubject = cleanString(subject, 80);
+  const cleanInstitution = cleanString(institution, 160);
+
+  if (!cleanName || !cleanTeacherId || !cleanEmail || !password || !cleanSubject || !cleanInstitution) {
     res.status(400).json({ error: 'All required teacher signup fields must be filled.' });
     return;
   }
 
-  if (String(name).trim().length < 2) {
+  if (cleanName.length < 2) {
     res.status(400).json({ error: 'Faculty / Principal name must be at least 2 characters.' });
     return;
   }
 
-  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(String(teacher_id).trim())) {
+  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(cleanTeacherId)) {
     res.status(400).json({ error: 'Teacher ID must be 3–40 characters (letters, numbers, ., _, or -).' });
     return;
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(String(email).trim())) {
+  if (!isValidEmail(cleanEmail)) {
     res.status(400).json({ error: 'Please enter a valid institutional email address.' });
     return;
   }
 
-  if (String(password).length < 6) {
-    res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+  if (!isValidPasswordInput(password, { min: 6, max: 72 })) {
+    res.status(400).json({ error: 'Password must be between 6 and 72 characters long.' });
     return;
   }
 
-  if (confirm_password && password !== confirm_password) {
+  if (confirm_password !== undefined && password !== confirm_password) {
     res.status(400).json({ error: 'Passwords do not match.' });
     return;
   }
 
   const db = getDB();
 
-  // Check unique teacher_id and email
   const existingTeacherId = db.teachers.find(
-    (t) => t.teacher_id.toLowerCase() === teacher_id.trim().toLowerCase()
+    (t) => t.teacher_id.toLowerCase() === cleanTeacherId.toLowerCase()
   );
   if (existingTeacherId) {
-    res.status(400).json({ error: `Teacher ID "${teacher_id}" is already registered. Please choose another.` });
+    res.status(400).json({ error: 'That Teacher ID is already registered. Please choose another.' });
     return;
   }
 
-  const existingEmail = db.users.find(
-    (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-  );
+  const existingEmail = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
   if (existingEmail) {
-    res.status(400).json({ error: `Email "${email}" is already registered. Please login.` });
+    res.status(400).json({ error: 'That email address is already registered. Please login.' });
     return;
   }
 
-  const userId = `user-teacher-${Date.now()}`;
-  const teacherDocId = `teacher-prof-${Date.now()}`;
-  const now = new Date().toISOString();
-  const effectiveSubject = subject && subject.trim() ? subject.trim() : 'All Subjects';
-  const effectiveInstitution = institution && institution.trim() ? institution.trim() : 'Academiq Academy';
+  // Persist first-run bootstrap passcode as bcrypt hash (never plaintext)
+  if (passcodeCheck.isFirstRunBootstrap && typeof faculty_passcode === 'string') {
+    db.system_secrets = {
+      ...(db.system_secrets || {}),
+      faculty_passcode_hash: hashPassword(faculty_passcode.trim()),
+    };
+  }
 
-  // Multi-School Tenant Setup
+  const userId = `user-teacher-${crypto.randomUUID()}`;
+  const teacherDocId = `teacher-prof-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  const effectiveSubject = cleanSubject || 'All Subjects';
+  const effectiveInstitution = cleanInstitution || 'Academiq Academy';
+
   let targetAcademyId = teacherDocId;
   let targetAcademyName = effectiveInstitution;
   let targetAcademyCode = '';
-  let targetAcademyLogo = String(academy_logo || school_logo || logo || '').trim();
+  let targetAcademyLogo = cleanString(academy_logo || school_logo || logo, 2_000_000);
   let targetRole: 'HEAD_TEACHER' | 'CO_TEACHER' | 'FACULTY' = 'HEAD_TEACHER';
   let isOwner = true;
 
-  // Check if joining an existing school via school_code or matched passcode
-  const targetCode = (school_code || (passcodeCheck.academy ? passcodeCheck.academy.academy_code : '')).trim().toUpperCase();
+  const targetCode = cleanString(school_code || (passcodeCheck.academy ? passcodeCheck.academy.academy_code : ''), 24).toUpperCase();
   const matchedSchool = targetCode
     ? db.teachers.find((t) => t.academy_code && t.academy_code.trim().toUpperCase() === targetCode)
     : null;
 
   if (registration_type === 'join_school' || matchedSchool) {
     if (!matchedSchool) {
-      res.status(404).json({ error: `School code "${targetCode}" not found. Please verify with your principal.` });
+      res.status(404).json({ error: 'School code not found. Please verify with your principal.' });
       return;
     }
-    // Link to the existing school tenant & inherit canonical school name/logo
     const schoolBranding = resolveCanonicalAcademyBranding(db, matchedSchool);
     targetAcademyId = schoolBranding?.academyId || matchedSchool.academy_id || matchedSchool.id;
     targetAcademyName = schoolBranding?.academyName || matchedSchool.academy_name || matchedSchool.institution || effectiveInstitution;
@@ -362,10 +501,9 @@ authRouter.post('/teacher/signup', (req, res) => {
     targetRole = 'FACULTY';
     isOwner = false;
   } else {
-    // Brand new school tenant registration
-    const cleanName = effectiveInstitution.replace(/[^a-zA-Z]/g, '').slice(0, 4).toUpperCase();
-    const prefix = cleanName.length >= 3 ? cleanName : 'SCH';
-    const rand = Math.floor(1000 + Math.random() * 9000);
+    const cleanPrefix = effectiveInstitution.replace(/[^a-zA-Z]/g, '').slice(0, 4).toUpperCase();
+    const prefix = cleanPrefix.length >= 3 ? cleanPrefix : 'SCH';
+    const rand = crypto.randomInt(1000, 10000);
     targetAcademyCode = `${prefix}-${rand}`;
     targetAcademyId = teacherDocId;
     targetAcademyName = effectiveInstitution;
@@ -376,13 +514,14 @@ authRouter.post('/teacher/signup', (req, res) => {
   const newUser: User = {
     id: userId,
     role: 'TEACHER',
-    name: name.trim(),
-    email: email.trim().toLowerCase(),
-    phone: phone || '',
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanString(phone, 32),
     password_hash: hashPassword(password),
     profile_photo: '',
     must_change_password: false,
     is_active: true,
+    session_version: 1,
     created_at: now,
     updated_at: now,
   };
@@ -392,10 +531,10 @@ authRouter.post('/teacher/signup', (req, res) => {
   const newTeacher: TeacherProfile = {
     id: teacherDocId,
     user_id: userId,
-    teacher_id: teacher_id.trim(),
-    name: name.trim(),
-    email: email.trim().toLowerCase(),
-    phone: phone || '',
+    teacher_id: cleanTeacherId,
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanString(phone, 32),
     subject: effectiveSubject,
     institution: targetAcademyName,
     academy_id: targetAcademyId,
@@ -408,22 +547,22 @@ authRouter.post('/teacher/signup', (req, res) => {
           academy_name: targetAcademyName,
           academy_code: targetAcademyCode,
           academy_logo: targetAcademyLogo,
-          institute_type: String(institute_type || 'School').trim() || 'School',
-          board: board ? String(board).trim() : '',
-          principal_name: principal_name ? String(principal_name).trim() : '',
-          vice_principal_name: vice_principal_name ? String(vice_principal_name).trim() : '',
-          tagline: tagline ? String(tagline).trim() : '',
-          affiliation_number: affiliation_number ? String(affiliation_number).trim() : '',
-          established_year: established_year ? String(established_year).trim() : '',
-          timings: timings ? String(timings).trim() : '',
-          contact_phone: contact_phone ? String(contact_phone).trim() : String(phone || '').trim(),
-          contact_email: contact_email ? String(contact_email).trim() : email.trim().toLowerCase(),
-          website: website ? String(website).trim() : '',
-          address: address ? String(address).trim() : '',
-          city_state: city_state ? String(city_state).trim() : '',
-          about: about ? String(about).trim() : '',
+          institute_type: cleanString(institute_type || 'School', 60) || 'School',
+          board: cleanString(board, 60),
+          principal_name: cleanString(principal_name, 120),
+          vice_principal_name: cleanString(vice_principal_name, 120),
+          tagline: cleanString(tagline, 180),
+          affiliation_number: cleanString(affiliation_number, 60),
+          established_year: cleanString(established_year, 12),
+          timings: cleanString(timings, 80),
+          contact_phone: cleanString(contact_phone || phone, 32),
+          contact_email: cleanString(contact_email || cleanEmail, 160),
+          website: cleanString(website, 200),
+          address: cleanString(address, 260),
+          city_state: cleanString(city_state, 120),
+          about: cleanString(about, 1000),
           student_visible_fields: Array.isArray(student_visible_fields)
-            ? (student_visible_fields as StudentVisibleSchoolField[])
+            ? (student_visible_fields.slice(0, 3) as StudentVisibleSchoolField[])
             : (['board', 'timings'] as StudentVisibleSchoolField[]),
           updated_at: now,
         }
@@ -431,15 +570,14 @@ authRouter.post('/teacher/signup', (req, res) => {
     role_in_academy: targetRole,
     active_workspace_mode: 'academy',
     is_owner: isOwner,
-    classes_taught: Array.isArray(classes_taught) && classes_taught.length > 0 ? classes_taught : defaultClassesTaught,
-    bio: bio || `Educator at ${targetAcademyName}`,
+    classes_taught: Array.isArray(classes_taught) && classes_taught.length > 0 ? classes_taught.slice(0, 40) : defaultClassesTaught,
+    bio: cleanString(bio, 400) || `Educator at ${targetAcademyName}`,
     profile_photo: '',
   };
 
   db.users.push(newUser);
   db.teachers.push(newTeacher);
 
-  // If registering a brand new school, provision initial isolated classes for Class 1 to 12
   if (isOwner) {
     const starterClasses = Array.from({ length: 12 }, (_, i) => {
       const classNum = i + 1;
@@ -465,9 +603,7 @@ authRouter.post('/teacher/signup', (req, res) => {
     authMethod: 'signup',
   });
 
-  saveDB();
-
-  const token = generateToken({
+  const payload: TokenPayload = {
     userId: newUser.id,
     role: newUser.role,
     teacherId: newTeacher.id,
@@ -475,13 +611,24 @@ authRouter.post('/teacher/signup', (req, res) => {
     name: newUser.name,
     sessionVersion: newUser.session_version || 1,
     sessionId: loginEntry.id,
-  });
+  };
+  const token = issueAuthSession(req, res, payload);
+  saveDB();
 
-  const { password_hash, ...safeUser } = newUser;
+  recordAuditEvent({
+    req,
+    event: 'AUTH_SIGNUP',
+    actorUserId: newUser.id,
+    actorEmail: newUser.email,
+    actorRole: 'TEACHER',
+    targetId: newTeacher.academy_id,
+    outcome: 'success',
+    details: { is_owner: isOwner, session_id: loginEntry.id },
+  });
 
   res.status(201).json({
     token,
-    user: safeUser,
+    user: stripUserSecrets(newUser),
     teacher: newTeacher,
     must_change_password: false,
     enabled_features: getAcademyEnabledFeatures(newTeacher.academy_id || newTeacher.id),
@@ -492,33 +639,54 @@ authRouter.post('/teacher/signup', (req, res) => {
 });
 
 // Student Login
-authRouter.post('/student/login', (req, res) => {
-  const { identifier, password } = req.body; // identifier can be student_id or email
+authRouter.post('/student/login', loginRateLimiter, (req, res) => {
+  const rawId = req.body?.identifier;
+  const password = req.body?.password;
 
-  if (!identifier || !password) {
+  if (typeof rawId !== 'string' || !rawId.trim() || typeof password !== 'string' || !password) {
     res.status(400).json({ error: 'Please enter Student ID / Email and password.' });
     return;
   }
 
-  const db = getDB();
+  const identifier = cleanString(rawId, 160);
+  if (password.length > 72) {
+    res.status(401).json({ error: 'Invalid credentials.' });
+    return;
+  }
 
-  // Find student by student_id or email
-  const student = db.students.find(
-    (s) =>
-      s.student_id.toLowerCase() === identifier.trim().toLowerCase() ||
-      s.email.toLowerCase() === identifier.trim().toLowerCase()
-  );
-
-  if (!student) {
-    res.status(401).json({
-      error: 'Student record not found. Please verify your Student ID provided by your teacher.',
+  const lock = checkLoginLockout(req, `student:${identifier}`);
+  if (lock.locked) {
+    res.setHeader('Retry-After', String(lock.retryAfterSec));
+    res.status(429).json({
+      error: `Account temporarily locked due to repeated failed attempts. Try again in ${Math.ceil(lock.retryAfterSec / 60)} minute(s).`,
     });
     return;
   }
 
-  const user = db.users.find((u) => u.id === student.user_id);
-  if (!user || user.role?.toUpperCase() !== 'STUDENT') {
-    res.status(401).json({ error: 'Invalid student account.' });
+  const db = getDB();
+  const lowerId = identifier.toLowerCase();
+
+  const student = db.students.find(
+    (s) => s.student_id.toLowerCase() === lowerId || s.email.toLowerCase() === lowerId
+  );
+  const user = student ? db.users.find((u) => u.id === student.user_id) : undefined;
+  const validRole = user && user.role?.toUpperCase() === 'STUDENT';
+
+  if (!student || !user || !validRole || !verifyPassword(password, user.password_hash)) {
+    const fail = recordFailedLogin(req, `student:${identifier}`);
+    recordAuditEvent({
+      req,
+      event: fail.locked ? 'AUTH_LOCKOUT' : 'AUTH_LOGIN_FAILED',
+      severity: fail.locked ? 'critical' : 'warn',
+      actorRole: 'STUDENT',
+      outcome: 'failure',
+      details: { portal: 'student', locked: fail.locked, attempts: fail.count },
+    });
+    res.status(fail.locked ? 429 : 401).json({
+      error: fail.locked
+        ? 'Too many failed attempts. Please wait a few minutes before trying again.'
+        : 'Invalid credentials.',
+    });
     return;
   }
 
@@ -543,21 +711,14 @@ authRouter.post('/student/login', (req, res) => {
     return;
   }
 
-  const isPasswordValid = verifyPassword(password, user.password_hash);
-  if (!isPasswordValid) {
-    res.status(401).json({ error: 'Incorrect password.' });
-    return;
-  }
+  clearFailedLogins(req, `student:${identifier}`);
 
-  const directTeacher = db.teachers.find(
-    (t) => t.id === student.teacher_id || t.academy_id === student.teacher_id
-  );
-  const schoolBranding = resolveCanonicalAcademyBranding(db, directTeacher);
+  const schoolBranding = resolveCanonicalAcademyBranding(db, studentOwnerTeacher);
   const resolvedSchoolName =
     schoolBranding?.academyName ||
     student.academy_name ||
-    directTeacher?.academy_name ||
-    directTeacher?.institution ||
+    studentOwnerTeacher?.academy_name ||
+    studentOwnerTeacher?.institution ||
     'Academiq Campus';
 
   const loginEntry = recordUserLoginActivity(req, user, {
@@ -566,9 +727,8 @@ authRouter.post('/student/login', (req, res) => {
     academyName: resolvedSchoolName,
     authMethod: 'password',
   });
-  saveDB();
 
-  const token = generateToken({
+  const payload: TokenPayload = {
     userId: user.id,
     role: user.role,
     studentId: student.student_id,
@@ -577,25 +737,32 @@ authRouter.post('/student/login', (req, res) => {
     name: user.name,
     sessionVersion: user.session_version || 1,
     sessionId: loginEntry.id,
+  };
+  const token = issueAuthSession(req, res, payload);
+  saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_LOGIN_SUCCESS',
+    actorUserId: user.id,
+    actorEmail: user.email,
+    actorRole: 'STUDENT',
+    outcome: 'success',
+    details: { portal: 'student', session_id: loginEntry.id },
   });
 
-  const { password_hash, ...safeUser } = user;
-
-  const { student_updated_password: _hiddenPwd, ...safeStudent } = student;
-
-  const studentWithSchool = {
-    ...safeStudent,
-    phone: student.phone || user.phone || '',
-    profile_photo: student.profile_photo || user.profile_photo || '',
-    academy_name: resolvedSchoolName,
-    academy_code: schoolBranding?.academyCode || student.academy_code || directTeacher?.academy_code || 'SCH-0000',
-    academy_logo: schoolBranding?.academyLogo || student.academy_logo || directTeacher?.academy_logo || '',
-  };
-
+  const safeStudent = stripStudentSecrets(student);
   res.json({
     token,
-    user: safeUser,
-    student: studentWithSchool,
+    user: stripUserSecrets(user),
+    student: {
+      ...safeStudent,
+      phone: student.phone || user.phone || '',
+      profile_photo: student.profile_photo || user.profile_photo || '',
+      academy_name: resolvedSchoolName,
+      academy_code: schoolBranding?.academyCode || student.academy_code || studentOwnerTeacher?.academy_code || 'SCH-0000',
+      academy_logo: schoolBranding?.academyLogo || student.academy_logo || studentOwnerTeacher?.academy_logo || '',
+    },
     must_change_password: !!user.must_change_password,
     enabled_features: getAcademyEnabledFeatures(studentAcademyId),
     session_id: loginEntry.id,
@@ -604,10 +771,10 @@ authRouter.post('/student/login', (req, res) => {
   });
 });
 
-// Student self-registration explanation / guard
-authRouter.post('/student/signup', (req, res) => {
+// Student self-registration guard
+authRouter.post('/student/signup', (_req, res) => {
   res.status(403).json({
-    error: 'Direct student self-registration is restricted. Student accounts must be generated and authorized by your Teacher to maintain institutional integrity. Please obtain your Student ID and temporary password from your teacher.',
+    error: 'Direct student self-registration is restricted. Student accounts must be generated and authorized by your Teacher.',
   });
 });
 
@@ -615,17 +782,32 @@ function normalizeDigits(val?: string): string {
   return String(val || '').replace(/\D+/g, '');
 }
 
-// Parent / Guardian Login (by Student ID, Parent Email, or Parent Phone + Student Password)
-authRouter.post('/parent/login', (req, res) => {
-  const { identifier, password } = req.body || {};
+// Parent / Guardian Login
+authRouter.post('/parent/login', loginRateLimiter, (req, res) => {
+  const rawId = req.body?.identifier;
+  const password = req.body?.password;
 
-  if (!identifier || !password) {
+  if (typeof rawId !== 'string' || !rawId.trim() || typeof password !== 'string' || !password) {
     res.status(400).json({ error: 'Please enter Student ID / Parent Phone / Email and password.' });
     return;
   }
 
+  const cleanId = cleanString(rawId, 160);
+  if (password.length > 72) {
+    res.status(401).json({ error: 'Invalid credentials.' });
+    return;
+  }
+
+  const lock = checkLoginLockout(req, `parent:${cleanId}`);
+  if (lock.locked) {
+    res.setHeader('Retry-After', String(lock.retryAfterSec));
+    res.status(429).json({
+      error: `Account temporarily locked due to repeated failed attempts. Try again in ${Math.ceil(lock.retryAfterSec / 60)} minute(s).`,
+    });
+    return;
+  }
+
   const db = getDB();
-  const cleanId = String(identifier).trim();
   const lowerId = cleanId.toLowerCase();
   const cleanDigits = normalizeDigits(cleanId);
 
@@ -643,18 +825,11 @@ authRouter.post('/parent/login', (req, res) => {
     return false;
   });
 
-  if (!matchingStudents.length) {
-    res.status(401).json({
-      error: 'No student record matched that Student ID, Parent Email, or Guardian Phone.',
-    });
-    return;
-  }
-
   let verifiedPrimary: typeof matchingStudents[number] | null = null;
-  let verifiedUser: any = null;
+  let verifiedUser: User | null = null;
   for (const stu of matchingStudents) {
     const u = db.users.find((x) => x.id === stu.user_id);
-    if (u && u.is_active && verifyPassword(String(password), u.password_hash || '')) {
+    if (u && u.is_active && verifyPassword(password, u.password_hash || '')) {
       verifiedPrimary = stu;
       verifiedUser = u;
       break;
@@ -662,7 +837,20 @@ authRouter.post('/parent/login', (req, res) => {
   }
 
   if (!verifiedPrimary || !verifiedUser) {
-    res.status(401).json({ error: 'Incorrect password for the linked student account.' });
+    const fail = recordFailedLogin(req, `parent:${cleanId}`);
+    recordAuditEvent({
+      req,
+      event: fail.locked ? 'AUTH_LOCKOUT' : 'AUTH_LOGIN_FAILED',
+      severity: fail.locked ? 'critical' : 'warn',
+      actorRole: 'PARENT',
+      outcome: 'failure',
+      details: { portal: 'parent', locked: fail.locked, attempts: fail.count },
+    });
+    res.status(fail.locked ? 429 : 401).json({
+      error: fail.locked
+        ? 'Too many failed attempts. Please wait a few minutes before trying again.'
+        : 'Invalid credentials.',
+    });
     return;
   }
 
@@ -677,7 +865,8 @@ authRouter.post('/parent/login', (req, res) => {
     return;
   }
 
-  // Resolve all linked siblings in same school sharing guardian email or phone
+  clearFailedLogins(req, `parent:${cleanId}`);
+
   const primaryDigits = normalizeDigits(verifiedPrimary.parent_phone);
   const primaryParentEmail = (verifiedPrimary.parent_email || '').trim().toLowerCase();
   const linkedSiblings = db.students.filter((s) => {
@@ -711,9 +900,8 @@ authRouter.post('/parent/login', (req, res) => {
     academyName: resolvedSchoolName,
     authMethod: 'password',
   });
-  saveDB();
 
-  const token = generateToken({
+  const payload: TokenPayload = {
     userId: verifiedUser.id,
     role: 'PARENT',
     studentId: verifiedPrimary.student_id,
@@ -723,23 +911,31 @@ authRouter.post('/parent/login', (req, res) => {
     name: parentDisplayName,
     sessionVersion: verifiedUser.session_version || 1,
     sessionId: loginEntry.id,
+  };
+  const token = issueAuthSession(req, res, payload);
+  saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_LOGIN_SUCCESS',
+    actorUserId: verifiedUser.id,
+    actorEmail: parentDisplayEmail,
+    actorRole: 'PARENT',
+    outcome: 'success',
+    details: { portal: 'parent', session_id: loginEntry.id },
   });
 
-  const { password_hash: _ph, ...safeUser } = verifiedUser;
-  const sanitizeChild = (s: typeof verifiedPrimary) => {
-    const { student_updated_password: _hidden, ...safeChild } = s;
-    return {
-      ...safeChild,
-      academy_name: resolvedSchoolName,
-      academy_code: schoolBranding?.academyCode || s.academy_code || directTeacher?.academy_code || 'SCH-0000',
-      academy_logo: schoolBranding?.academyLogo || s.academy_logo || directTeacher?.academy_logo || '',
-    };
-  };
+  const sanitizeChild = (s: typeof verifiedPrimary) => ({
+    ...stripStudentSecrets(s),
+    academy_name: resolvedSchoolName,
+    academy_code: schoolBranding?.academyCode || s.academy_code || directTeacher?.academy_code || 'SCH-0000',
+    academy_logo: schoolBranding?.academyLogo || s.academy_logo || directTeacher?.academy_logo || '',
+  });
 
   res.json({
     token,
     user: {
-      ...safeUser,
+      ...stripUserSecrets(verifiedUser),
       role: 'PARENT',
       name: parentDisplayName,
       email: parentDisplayEmail,
@@ -754,24 +950,29 @@ authRouter.post('/parent/login', (req, res) => {
   });
 });
 
-// One-Click Interactive Demo Login (Teacher, Student, or Parent — strictly isolated to demo campus)
-authRouter.post('/demo-login', (req, res) => {
-  const requestedRole = String(req.body?.role || 'TEACHER').trim().toUpperCase();
+// One-Click Interactive Demo Login (strictly isolated to demo campus)
+authRouter.post('/demo-login', demoLoginRateLimiter, (req, res) => {
+  const rawRole = typeof req.body?.role === 'string' ? req.body.role.trim().toUpperCase() : 'TEACHER';
+  if (rawRole !== 'TEACHER' && rawRole !== 'STUDENT' && rawRole !== 'PARENT') {
+    res.status(400).json({ error: 'Invalid demo role requested.' });
+    return;
+  }
+
   const { teacherUser, teacher, primaryStudentUser, primaryStudent, siblingStudent } = ensureDemoWorkspace();
   const db = getDB();
+  const hydratedTeacher = hydrateTeacherWithBranding(db, teacher);
+  const academyId = hydratedTeacher.academy_id || hydratedTeacher.id;
+  const schoolName = hydratedTeacher.academy_name || 'Academiq Sunrise Model School';
 
-  if (requestedRole === 'TEACHER') {
-    const hydratedTeacher = hydrateTeacherWithBranding(db, teacher);
-    const academyId = hydratedTeacher.academy_id || hydratedTeacher.id;
+  if (rawRole === 'TEACHER') {
     const loginEntry = recordUserLoginActivity(req, teacherUser, {
       loginId: hydratedTeacher.teacher_id,
       academyId,
-      academyName: hydratedTeacher.academy_name || hydratedTeacher.institution,
+      academyName: schoolName,
       authMethod: 'password',
     });
-    saveDB();
 
-    const token = generateToken({
+    const token = issueAuthSession(req, res, {
       userId: teacherUser.id,
       role: 'TEACHER',
       teacherId: teacher.id,
@@ -781,10 +982,21 @@ authRouter.post('/demo-login', (req, res) => {
       sessionVersion: teacherUser.session_version || 1,
       sessionId: loginEntry.id,
     });
-    const { password_hash: _ph, ...safeUser } = teacherUser;
+    saveDB();
+
+    recordAuditEvent({
+      req,
+      event: 'AUTH_LOGIN_SUCCESS',
+      actorUserId: teacherUser.id,
+      actorEmail: teacherUser.email,
+      actorRole: 'TEACHER',
+      outcome: 'success',
+      details: { portal: 'demo_teacher', session_id: loginEntry.id },
+    });
+
     res.json({
       token,
-      user: safeUser,
+      user: stripUserSecrets(teacherUser),
       teacher: hydratedTeacher,
       is_demo: true,
       must_change_password: false,
@@ -796,21 +1008,16 @@ authRouter.post('/demo-login', (req, res) => {
     return;
   }
 
-  const hydratedTeacher = hydrateTeacherWithBranding(db, teacher);
-  const academyId = hydratedTeacher.academy_id || hydratedTeacher.id;
-  const schoolName = hydratedTeacher.academy_name || 'Academiq Sunrise Model School';
-
-  if (requestedRole === 'PARENT') {
+  if (rawRole === 'PARENT') {
     const loginEntry = recordUserLoginActivity(req, primaryStudentUser, {
       loginId: `DEMO-PARENT:${primaryStudent.student_id}`,
       academyId,
       academyName: schoolName,
       authMethod: 'password',
     });
-    saveDB();
 
     const linked = [primaryStudent, siblingStudent].filter(Boolean);
-    const token = generateToken({
+    const token = issueAuthSession(req, res, {
       userId: primaryStudentUser.id,
       role: 'PARENT',
       studentId: primaryStudent.student_id,
@@ -822,20 +1029,29 @@ authRouter.post('/demo-login', (req, res) => {
       sessionVersion: primaryStudentUser.session_version || 1,
       sessionId: loginEntry.id,
     });
-    const { password_hash: _ph, ...safeUser } = primaryStudentUser;
-    const sanitizeChild = (s: any) => {
-      const { student_updated_password: _hidden, ...rest } = s;
-      return {
-        ...rest,
-        academy_name: schoolName,
-        academy_code: hydratedTeacher.academy_code,
-        academy_logo: hydratedTeacher.academy_logo || '',
-      };
-    };
+    saveDB();
+
+    const sanitizeChild = (s: any) => ({
+      ...stripStudentSecrets(s),
+      academy_name: schoolName,
+      academy_code: hydratedTeacher.academy_code,
+      academy_logo: hydratedTeacher.academy_logo || '',
+    });
+
+    recordAuditEvent({
+      req,
+      event: 'AUTH_LOGIN_SUCCESS',
+      actorUserId: primaryStudentUser.id,
+      actorEmail: primaryStudent.parent_email || primaryStudent.email,
+      actorRole: 'PARENT',
+      outcome: 'success',
+      details: { portal: 'demo_parent', session_id: loginEntry.id },
+    });
+
     res.json({
       token,
       user: {
-        ...safeUser,
+        ...stripUserSecrets(primaryStudentUser),
         role: 'PARENT',
         name: primaryStudent.parent_name || 'Rajesh Verma',
         email: primaryStudent.parent_email || primaryStudent.email,
@@ -852,16 +1068,15 @@ authRouter.post('/demo-login', (req, res) => {
     return;
   }
 
-  // Default: STUDENT demo
+  // STUDENT demo
   const loginEntry = recordUserLoginActivity(req, primaryStudentUser, {
     loginId: primaryStudent.student_id,
     academyId,
     academyName: schoolName,
     authMethod: 'password',
   });
-  saveDB();
 
-  const token = generateToken({
+  const token = issueAuthSession(req, res, {
     userId: primaryStudentUser.id,
     role: 'STUDENT',
     studentId: primaryStudent.student_id,
@@ -872,13 +1087,23 @@ authRouter.post('/demo-login', (req, res) => {
     sessionVersion: primaryStudentUser.session_version || 1,
     sessionId: loginEntry.id,
   });
-  const { password_hash: _ph, ...safeUser } = primaryStudentUser;
-  const { student_updated_password: _hidden, ...safeStu } = primaryStudent;
+  saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_LOGIN_SUCCESS',
+    actorUserId: primaryStudentUser.id,
+    actorEmail: primaryStudentUser.email,
+    actorRole: 'STUDENT',
+    outcome: 'success',
+    details: { portal: 'demo_student', session_id: loginEntry.id },
+  });
+
   res.json({
     token,
-    user: safeUser,
+    user: stripUserSecrets(primaryStudentUser),
     student: {
-      ...safeStu,
+      ...stripStudentSecrets(primaryStudent),
       academy_name: schoolName,
       academy_code: hydratedTeacher.academy_code,
       academy_logo: hydratedTeacher.academy_logo || '',
@@ -892,16 +1117,72 @@ authRouter.post('/demo-login', (req, res) => {
   });
 });
 
-// Change Password (Used for first-login force change and user settings)
-authRouter.post('/change-password', authenticateToken, (req: AuthenticatedRequest, res: Response) => {
-  const { current_password, new_password, confirm_password } = req.body || {};
-
-  if (typeof new_password !== 'string' || new_password.length < 6) {
-    res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+// Rotating Refresh Token Endpoint (short-lived access token + single-use refresh cookie)
+authRouter.post('/refresh', refreshRateLimiter, (req, res) => {
+  if (!verifyCsrfOrigin(req)) {
+    recordAuditEvent({
+      req,
+      event: 'CSRF_BLOCKED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { route: '/api/auth/refresh' },
+    });
+    res.status(403).json({ error: 'Cross-site request blocked.' });
     return;
   }
 
-  if (confirm_password && new_password !== confirm_password) {
+  const rawRefresh = getRefreshTokenFromRequest(req);
+  if (!rawRefresh) {
+    res.status(401).json({ error: 'No refresh session found.' });
+    return;
+  }
+
+  const rotated = rotateRefreshToken(req, rawRefresh);
+  if (rotated.ok === false) {
+    const failed = rotated as { ok: false; error: string; reused?: boolean };
+    clearRefreshCookie(res, req);
+    res.status(401).json({ error: failed.error });
+    return;
+  }
+
+  setRefreshCookie(res, rotated.newRefreshToken, req);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    token: rotated.accessToken,
+    session_id: rotated.payload.sessionId,
+  });
+});
+
+// Logout current device (revokes refresh token family and clears cookie)
+authRouter.post('/logout', (req, res) => {
+  if (!verifyCsrfOrigin(req)) {
+    res.status(403).json({ error: 'Cross-site request blocked.' });
+    return;
+  }
+  const rawRefresh = getRefreshTokenFromRequest(req);
+  if (rawRefresh) {
+    revokeRefreshTokenByRaw(rawRefresh);
+    saveDB();
+  }
+  clearRefreshCookie(res, req);
+  recordAuditEvent({
+    req,
+    event: 'AUTH_LOGOUT',
+    outcome: 'success',
+  });
+  res.json({ success: true, message: 'Signed out successfully.' });
+});
+
+// Change Password (revokes old sessions, NEVER stores plaintext passwords)
+authRouter.post('/change-password', passwordChangeRateLimiter, authenticateToken, (req: AuthenticatedRequest, res: Response) => {
+  const { current_password, new_password, confirm_password } = req.body || {};
+
+  if (!isValidPasswordInput(new_password, { min: 6, max: 72 })) {
+    res.status(400).json({ error: 'New password must be between 6 and 72 characters long.' });
+    return;
+  }
+
+  if (confirm_password !== undefined && new_password !== confirm_password) {
     res.status(400).json({ error: 'New passwords do not match.' });
     return;
   }
@@ -914,9 +1195,17 @@ authRouter.post('/change-password', authenticateToken, (req: AuthenticatedReques
     return;
   }
 
-  // Require current password verification whenever not in initial mandatory password setup
   if (!user.must_change_password) {
-    if (!current_password || !verifyPassword(String(current_password), user.password_hash)) {
+    if (typeof current_password !== 'string' || !verifyPassword(current_password, user.password_hash)) {
+      recordAuditEvent({
+        req,
+        event: 'AUTH_PASSWORD_CHANGE_FAILED',
+        severity: 'warn',
+        actorUserId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        outcome: 'failure',
+      });
       res.status(400).json({ error: 'Current password does not match.' });
       return;
     }
@@ -930,13 +1219,23 @@ authRouter.post('/change-password', authenticateToken, (req: AuthenticatedReques
 
   user.password_hash = hashPassword(new_password);
   user.must_change_password = false;
+  user.session_version = (user.session_version || 1) + 1;
   user.updated_at = now;
 
-  // When a student updates their password, persist for Teacher Roster lookup & notify Super Admin across all schools
+  // Revoke all previously issued refresh tokens on password change
+  revokeUserRefreshTokens(user.id);
+  (db.login_activities || []).forEach((entry) => {
+    if (entry.user_id === user.id && !entry.revoked) {
+      entry.revoked = true;
+      entry.revoked_at = now;
+    }
+  });
+
+  // Record metadata-only audit entry for student password updates (NEVER store or send plaintext password!)
   if (user.role?.toUpperCase() === 'STUDENT') {
     const student = db.students.find((s) => s.user_id === user.id);
     if (student) {
-      student.student_updated_password = new_password;
+      delete (student as any).student_updated_password;
       student.password_updated_at = now;
 
       const directTeacher = db.teachers.find(
@@ -955,7 +1254,7 @@ authRouter.post('/change-password', authenticateToken, (req: AuthenticatedReques
         db.password_updates = [];
       }
       const logEntry: StudentPasswordUpdateLog = {
-        id: `pwupd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `pwupd-${crypto.randomUUID()}`,
         user_id: user.id,
         student_doc_id: student.id,
         student_id: student.student_id,
@@ -965,7 +1264,7 @@ authRouter.post('/change-password', authenticateToken, (req: AuthenticatedReques
         section: student.section,
         academy_id: resolvedAcademyId,
         academy_name: resolvedSchoolName,
-        updated_password: new_password,
+        updated_password: '••••••••',
         change_source: wasForced ? 'first_login' : 'profile_settings',
         seen_by_admin: false,
         updated_at: now,
@@ -982,12 +1281,12 @@ authRouter.post('/change-password', authenticateToken, (req: AuthenticatedReques
       const notifTargets =
         adminUsers.length > 0 ? adminUsers.map((adm) => adm.id) : ['super-admin'];
 
-      notifTargets.forEach((targetUserId, idx) => {
+      notifTargets.forEach((targetUserId) => {
         db.notifications.unshift({
-          id: `notif-pwd-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+          id: `notif-pwd-${crypto.randomUUID()}`,
           user_id: targetUserId,
           title: `Student Password Updated: ${student.name}`,
-          message: `${student.name} (${student.student_id} • ${student.class_name} - Sec ${student.section}, ${resolvedSchoolName}) updated their password to: ${new_password}`,
+          message: `${student.name} (${student.student_id} • ${student.class_name} - Sec ${student.section}, ${resolvedSchoolName}) updated their password (hidden for security).`,
           type: 'security',
           reference_id: logEntry.id,
           is_read: false,
@@ -1001,10 +1300,32 @@ authRouter.post('/change-password', authenticateToken, (req: AuthenticatedReques
     }
   }
 
+  // Regenerate session ID & rotate token so the active user remains signed in cleanly
+  const newLoginEntry = recordUserLoginActivity(req, user, {
+    loginId: req.user?.studentId || req.user?.teacherId || user.email,
+    authMethod: 'password',
+  });
+  const nextToken = issueAuthSession(req, res, {
+    ...req.user!,
+    sessionVersion: user.session_version,
+    sessionId: newLoginEntry.id,
+  });
+
   saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_PASSWORD_CHANGED',
+    actorUserId: user.id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    outcome: 'success',
+    details: { forced: wasForced },
+  });
 
   res.json({
     success: true,
+    token: nextToken,
     message: 'Password successfully updated.',
   });
 });
@@ -1019,14 +1340,7 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
     return;
   }
 
-  const reqEmail = req.user?.email ? req.user.email.trim().toLowerCase() : '';
-  if (reqEmail && (!user.email || (isSuperAdminEmail(reqEmail) && !isSuperAdminEmail(user.email)))) {
-    user.email = reqEmail;
-    user.updated_at = new Date().toISOString();
-    saveDB();
-  }
-
-  const { password_hash, ...safeUser } = user;
+  const safeUser = stripUserSecrets(user);
 
   let teacher: TeacherProfile | undefined;
   let student: StudentProfile | undefined;
@@ -1050,9 +1364,8 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
         (t) => t.id === rawStudent.teacher_id || t.academy_id === rawStudent.teacher_id
       );
       const schoolBranding = resolveCanonicalAcademyBranding(db, directTeacher);
-      const { student_updated_password: _hiddenPwd, ...safeRawStudent } = rawStudent;
       return {
-        ...safeRawStudent,
+        ...stripStudentSecrets(rawStudent),
         phone: rawStudent.phone || '',
         profile_photo: rawStudent.profile_photo || '',
         academy_name:
@@ -1076,15 +1389,14 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
     parentChildren = matchedChildren.map(formatChild);
     student = parentChildren[0];
   } else if (tokenRole === 'STUDENT') {
-    const rawStudent = db.students.find((s) => s.user_id === user?.id);
+    const rawStudent = db.students.find((s) => s.user_id === user.id);
     if (rawStudent) {
       const directTeacher = db.teachers.find(
         (t) => t.id === rawStudent.teacher_id || t.academy_id === rawStudent.teacher_id
       );
       const schoolBranding = resolveCanonicalAcademyBranding(db, directTeacher);
-      const { student_updated_password: _hiddenPwd, ...safeRawStudent } = rawStudent;
       student = {
-        ...safeRawStudent,
+        ...stripStudentSecrets(rawStudent),
         phone: rawStudent.phone || user.phone || '',
         profile_photo: rawStudent.profile_photo || user.profile_photo || '',
         academy_name:
@@ -1107,9 +1419,9 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
     }
   }
 
-  const isAdmin = isSuperAdminEmail(user?.email);
+  const isAdmin = isSuperAdminEmail(user.email);
   const unreadNotifications = db.notifications.filter(
-    (n) => (n.user_id === user?.id || (isAdmin && n.user_id === 'super-admin')) && !n.is_read
+    (n) => (n.user_id === user.id || (isAdmin && n.user_id === 'super-admin')) && !n.is_read
   ).length;
 
   let resolvedAcademyId: string | undefined;
@@ -1132,6 +1444,7 @@ authRouter.get('/me', authenticateToken, (req: AuthenticatedRequest, res: Respon
         }
       : safeUser;
 
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     user: effectiveSafeUser,
     teacher,
@@ -1167,7 +1480,7 @@ authRouter.get('/security-activity', authenticateToken, (req: AuthenticatedReque
   });
 });
 
-// Sign Out From All Devices (Bumps session_version so all JWT tokens immediately revoke)
+// Sign Out From All Devices (Bumps session_version + revokes all refresh tokens)
 authRouter.post('/logout-all', authenticateToken, (req: AuthenticatedRequest, res: Response) => {
   const db = getDB();
   const user = db.users.find((u) => u.id === req.user?.userId);
@@ -1180,6 +1493,7 @@ authRouter.post('/logout-all', authenticateToken, (req: AuthenticatedRequest, re
   user.session_version = (user.session_version || 1) + 1;
   user.updated_at = now;
 
+  revokeUserRefreshTokens(user.id);
   (db.login_activities || []).forEach((entry) => {
     if (entry.user_id === user.id && !entry.revoked) {
       entry.revoked = true;
@@ -1187,11 +1501,21 @@ authRouter.post('/logout-all', authenticateToken, (req: AuthenticatedRequest, re
     }
   });
 
+  clearRefreshCookie(res, req);
   saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_LOGOUT_ALL',
+    actorUserId: user.id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    outcome: 'success',
+  });
+
   res.json({
     success: true,
     session_version: user.session_version,
     message: 'All active sessions and devices have been signed out securely.',
   });
 });
-

@@ -8,7 +8,14 @@ import {
   isSuperAdminEmail,
   getAcademyEnabledFeatures,
   hashPassword,
+  revokeUserRefreshTokens,
 } from '../auth';
+import {
+  recordAuditEvent,
+  stripPasswordUpdateSecrets,
+  stripStudentSecrets,
+  stripUserSecrets,
+} from '../security';
 import { normalizeFeatureKeys, SCHOOL_FEATURES_CATALOG } from '../../src/utils/featureFlags';
 import { computePlatformHealthRadar } from '../../src/utils/healthRadarEngine';
 import {
@@ -191,7 +198,7 @@ superAdminRouter.get('/overview', (_req: AuthenticatedRequest, res: Response) =>
       id: `act-pwupd-${pu.id}`,
       type: 'student',
       title: `Password Updated: ${pu.student_name} (${pu.class_name} - Sec ${pu.section})`,
-      subtitle: `${pu.academy_name || 'School'} • ID: ${pu.student_id} • Updated Password: ${pu.updated_password}`,
+      subtitle: `${pu.academy_name || 'School'} • ID: ${pu.student_id} • Password changed (hidden for security)`,
       timestamp: pu.updated_at,
     });
   });
@@ -341,7 +348,7 @@ superAdminRouter.get('/schools/:academyId', (req: AuthenticatedRequest, res: Res
     .map((s) => {
       const userRec = db.users.find((u) => u.id === s.user_id);
       return {
-        ...s,
+        ...stripStudentSecrets(s),
         is_active: s.is_active !== false && (userRec ? userRec.is_active !== false : true),
       };
     });
@@ -1124,14 +1131,28 @@ superAdminRouter.get('/health-radar', (_req: AuthenticatedRequest, res: Response
   res.json(report);
 });
 
-// 13. Encrypted Vault Export Snapshot & Restore (.academiq support)
-superAdminRouter.get('/vault/export', (_req: AuthenticatedRequest, res: Response) => {
+// 13. Encrypted Vault Export Snapshot & Restore (.academiq support — sensitive auth secrets stripped)
+superAdminRouter.get('/vault/export', (req: AuthenticatedRequest, res: Response) => {
   const db = getDB();
+  const safeDb = {
+    ...db,
+    users: db.users.map((u) => stripUserSecrets(u)),
+    students: db.students.map((s) => stripStudentSecrets(s)),
+    password_updates: (db.password_updates || []).map((pu) => stripPasswordUpdateSecrets(pu)),
+    refresh_tokens: [],
+    system_secrets: undefined,
+  };
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_VAULT_EXPORT',
+    severity: 'warn',
+    outcome: 'success',
+  });
   res.json({
     schema_version: 1,
     exported_at: new Date().toISOString(),
     source: 'server',
-    db,
+    db: safeDb,
   });
 });
 
@@ -1145,6 +1166,14 @@ superAdminRouter.post('/vault/restore', (req: AuthenticatedRequest, res: Respons
   const restoreMode = mode === 'merge' ? 'merge' : 'replace';
   const normalizedIncoming = hydrateSchema(incomingDb);
   const currentDb = getDB();
+
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_VAULT_RESTORE',
+    severity: 'critical',
+    outcome: 'success',
+    details: { mode: restoreMode },
+  });
 
   if (restoreMode === 'replace') {
     // Ensure current super-admin account remains valid if not already in restored users
@@ -1758,6 +1787,7 @@ superAdminRouter.post('/users/:userId/logout-all', (req: AuthenticatedRequest, r
   userRec.session_version = (userRec.session_version || 1) + 1;
   userRec.updated_at = now;
 
+  revokeUserRefreshTokens(userRec.id);
   (db.login_activities || []).forEach((entry) => {
     if (entry.user_id === userRec.id && !entry.revoked) {
       entry.revoked = true;
@@ -1766,6 +1796,13 @@ superAdminRouter.post('/users/:userId/logout-all', (req: AuthenticatedRequest, r
   });
 
   saveDB();
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_USER_LOGOUT_ALL',
+    severity: 'warn',
+    targetId: userRec.id,
+    outcome: 'success',
+  });
   res.json({
     success: true,
     user_id: userRec.id,
@@ -1813,16 +1850,37 @@ superAdminRouter.patch('/feedback/:id', (req: AuthenticatedRequest, res: Respons
   res.json({ success: true, feedback: item });
 });
 
-// 19. Super Admin All-Schools Student Password Updates Log & Notifications
+// 19. Super Admin All-Schools Student Password Updates Log (metadata-only, plaintext passwords never exposed)
 superAdminRouter.get('/password-updates', (_req: AuthenticatedRequest, res: Response) => {
   const db = getDB();
-  const updates = [...(db.password_updates || [])].sort(
-    (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
-  );
+  const updates = [...(db.password_updates || [])]
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+    .map((u) => stripPasswordUpdateSecrets(u));
   const unreadCount = updates.filter((u) => !u.seen_by_admin).length;
   res.json({
     updates,
     unread_count: unreadCount,
+  });
+});
+
+// 20. Security Audit Logs (Super Admin only, paginated & filterable)
+superAdminRouter.get('/audit-logs', (req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  const severity = typeof req.query.severity === 'string' ? req.query.severity.trim().toLowerCase() : '';
+  const eventFilter = typeof req.query.event === 'string' ? req.query.event.trim().toUpperCase() : '';
+  const limitRaw = parseInt(String(req.query.limit || '100'), 10);
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 500) : 100;
+
+  let logs = Array.isArray(db.audit_logs) ? [...db.audit_logs] : [];
+  if (severity && (severity === 'info' || severity === 'warn' || severity === 'critical')) {
+    logs = logs.filter((l) => l.severity === severity);
+  }
+  if (eventFilter) {
+    logs = logs.filter((l) => l.event.toUpperCase().includes(eventFilter));
+  }
+  res.json({
+    total: logs.length,
+    logs: logs.slice(0, limit),
   });
 });
 

@@ -54,7 +54,7 @@ import {
 import { generateSmartQuestionsOffline } from '../utils/smartQuestionGenerator';
 import { ALL_SCHOOL_FEATURE_KEYS } from '../utils/featureFlags';
 import { computePlatformHealthRadar } from '../utils/healthRadarEngine';
-import { verifyFacultyPasscodeDigest } from '../utils/security';
+import { sha256Hex, verifyFacultyPasscodeDigest } from '../utils/security';
 
 const STORAGE_KEY = 'edupulse_db_clean_v6';
 const IDB_NAME = 'academiq_persistent_db_v1';
@@ -315,27 +315,17 @@ function readFromLocalStorageOnly(): LocalDatabase {
 }
 
 function hashLocalSecret(plain: string): string {
-  // Deterministic non-plaintext local verifier (two independent 32-bit FNV-1a passes)
-  const salt = 'academiq_local_v1:';
-  const input = salt + plain;
-  let h1 = 0x811c9dc5;
-  let h2 = 0x01000193;
-  for (let i = 0; i < input.length; i++) {
-    const code = input.charCodeAt(i);
-    h1 ^= code;
-    h1 = Math.imul(h1, 0x01000193);
-    h2 ^= code + i;
-    h2 = Math.imul(h2, 0x85ebca6b);
-  }
-  return `localhash_v1:${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
+  // Deterministic salted SHA-256 local verifier (no plaintext, no weak FNV/MD5/SHA1)
+  return `sha256_v2:${sha256Hex(`academiq_local_v2:${plain}`)}`;
 }
 
 function verifyLocalSecret(plain: string, storedHash?: string): boolean {
-  if (!storedHash) return true;
-  if (storedHash.startsWith('localhash_v1:')) {
+  if (!storedHash || typeof plain !== 'string' || !plain) return false;
+  if (storedHash.startsWith('sha256_v2:')) {
     return hashLocalSecret(plain) === storedHash;
   }
-  return storedHash === plain;
+  // Never fall back to plaintext equality
+  return false;
 }
 
 // Clean legacy sample storage keys once
@@ -846,7 +836,7 @@ export const OfflineStorageEngine = {
     if (user.role?.toUpperCase() === 'STUDENT') {
       const student = db.students.find((s) => s.user_id === user.id);
       if (student) {
-        student.student_updated_password = payload.new_password;
+        delete (student as any).student_updated_password;
         student.password_updated_at = now;
 
         const directTeacher = db.teachers.find(
@@ -871,7 +861,7 @@ export const OfflineStorageEngine = {
           section: student.section,
           academy_id: resolvedAcademyId,
           academy_name: resolvedSchoolName,
-          updated_password: payload.new_password,
+          updated_password: '••••••••',
           change_source: wasForced ? 'first_login' : 'profile_settings',
           seen_by_admin: false,
           updated_at: now,
@@ -888,7 +878,7 @@ export const OfflineStorageEngine = {
             id: `notif-pwd-local-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
             user_id: targetUserId,
             title: `Student Password Updated: ${student.name}`,
-            message: `${student.name} (${student.student_id} • ${student.class_name} - Sec ${student.section}, ${resolvedSchoolName}) updated their password to: ${payload.new_password}`,
+            message: `${student.name} (${student.student_id} • ${student.class_name} - Sec ${student.section}, ${resolvedSchoolName}) updated their password (hidden for security).`,
             type: 'security',
             reference_id: logEntry.id,
             is_read: false,
@@ -929,7 +919,7 @@ export const OfflineStorageEngine = {
       if (String(me.user.role || '').toUpperCase() === 'STUDENT') {
         const student = db.students.find((s) => s.user_id === me.user.id);
         if (student) {
-          student.student_updated_password = newPassword;
+          delete (student as any).student_updated_password;
           student.password_updated_at = now;
         }
       }

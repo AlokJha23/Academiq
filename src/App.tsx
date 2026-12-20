@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext';
 import { LoginView } from './components/Auth/LoginView';
 import { ForcePasswordChangeModal } from './components/Auth/ForcePasswordChangeModal';
+import { PasscodeNoticeModal } from './components/Auth/PasscodeNoticeModal';
 import { Navbar } from './components/Common/Navbar';
 import { Sidebar } from './components/Common/Sidebar';
 import { MobileBottomNav } from './components/Common/MobileBottomNav';
@@ -167,6 +168,7 @@ const AppContent: React.FC = () => {
   const [tourOpen, setTourOpen] = useState(false);
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [navProgressKey, setNavProgressKey] = useState(0);
+  const [passcodeNoticeDismissed, setPasscodeNoticeDismissed] = useState(false);
 
   // Smooth Splash Screen entrance & optical zoom-blur dissolve handoff
   const [splashMinElapsed, setSplashMinElapsed] = useState(() =>
@@ -185,12 +187,16 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     if (!isLoading && splashMinElapsed && splashOverlayVisible && !splashExiting) {
       setSplashExiting(true);
-      const tOut = window.setTimeout(() => {
-        setSplashOverlayVisible(false);
-      }, 340);
-      return () => window.clearTimeout(tOut);
     }
   }, [isLoading, splashMinElapsed, splashOverlayVisible, splashExiting]);
+
+  useEffect(() => {
+    if (!splashExiting || !splashOverlayVisible) return;
+    const tOut = window.setTimeout(() => {
+      setSplashOverlayVisible(false);
+    }, 340);
+    return () => window.clearTimeout(tOut);
+  }, [splashExiting, splashOverlayVisible]);
 
   const isNotFound = !isKnownAppPath(pathname);
 
@@ -409,6 +415,13 @@ const AppContent: React.FC = () => {
       <>
         {splashOverlay}
         <LoginView initialRole={getRouteSeoMetadata(pathname).defaultRole} />
+        <PasscodeNoticeModal
+          open={!splashOverlayVisible && !passcodeNoticeDismissed}
+          onClose={() => setPasscodeNoticeDismissed(true)}
+          onLaunchDemo={async (demoRole) => {
+            await loginDemo(demoRole);
+          }}
+        />
         <SupportChatWidget />
         <CookieConsentBanner />
       </>

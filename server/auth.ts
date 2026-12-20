@@ -3,10 +3,35 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { LoginActivityEntry, Role, User } from '../src/types';
-import { getDB } from './db.ts';
+import { getDB, saveDB } from './db.ts';
 import { SchoolFeatureKey, normalizeFeatureKeys } from '../src/utils/featureFlags.ts';
+import {
+  isHttpsRequest,
+  parseCookies,
+  recordAuditEvent,
+  RefreshTokenRecord,
+  sha256TokenHash,
+} from './security.ts';
 
-export const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+// Keep JWT signing key strictly in process environment (fallback to ephemeral random 32-byte key in dev/preview)
+const rawEnvJwtSecret = (process.env.JWT_SECRET || '').trim();
+if (process.env.NODE_ENV === 'production' && rawEnvJwtSecret.length < 32) {
+  console.warn(
+    '[Security] JWT_SECRET is missing or shorter than 32 characters in production. Using a generated ephemeral key; sessions will reset on restart.'
+  );
+}
+const JWT_SECRET =
+  rawEnvJwtSecret.length >= 32
+    ? rawEnvJwtSecret
+    : crypto.randomBytes(32).toString('hex');
+
+const JWT_ISSUER = 'academiq-education-suite';
+const JWT_AUDIENCE = 'academiq-app';
+const ACCESS_TOKEN_TTL = '15m';
+const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const REFRESH_COOKIE_NAME = 'academiq_rt';
+
+const BCRYPT_ROUNDS = 12;
 
 export interface TokenPayload {
   userId: string;
@@ -20,6 +45,7 @@ export interface TokenPayload {
   name: string;
   sessionVersion?: number;
   sessionId?: string;
+  jti?: string;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -27,20 +53,362 @@ export interface AuthenticatedRequest extends Request {
 }
 
 export function generateToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  const cleanPayload: TokenPayload = {
+    userId: payload.userId,
+    role: payload.role,
+    teacherId: payload.teacherId,
+    studentId: payload.studentId,
+    studentDocId: payload.studentDocId,
+    parentStudentDocIds: payload.parentStudentDocIds,
+    isDemo: payload.isDemo,
+    email: payload.email,
+    name: payload.name,
+    sessionVersion: payload.sessionVersion ?? 1,
+    sessionId: payload.sessionId || `sess-${crypto.randomUUID()}`,
+    jti: crypto.randomUUID(),
+  };
+  return jwt.sign(cleanPayload, JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: ACCESS_TOKEN_TTL,
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+  });
+}
+
+export function verifyAccessToken(token: string): TokenPayload | null {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, {
+      algorithms: ['HS256'],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    }) as TokenPayload;
+    if (!decoded || typeof decoded.userId !== 'string' || !decoded.userId) return null;
+    return decoded;
+  } catch {
+    return null;
+  }
 }
 
 export function hashPassword(plainText: string): string {
-  const salt = bcrypt.genSaltSync(10);
+  const salt = bcrypt.genSaltSync(BCRYPT_ROUNDS);
   return bcrypt.hashSync(plainText, salt);
 }
 
 export function verifyPassword(plainText: string, hash: string): boolean {
+  if (typeof plainText !== 'string' || typeof hash !== 'string' || !hash) return false;
+  if (plainText.length > 72) return false;
   try {
     return bcrypt.compareSync(plainText, hash);
-  } catch (err) {
+  } catch {
     return false;
   }
+}
+
+export function generateSecureTempPassword(length = 10): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '@#$%';
+  const all = upper + lower + digits + symbols;
+  const pick = (pool: string) => pool[crypto.randomInt(0, pool.length)];
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < Math.max(8, length)) {
+    chars.push(pick(all));
+  }
+  // Fisher-Yates shuffle using CSPRNG
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+// ─── Refresh Token Rotation & Revocation Store ──────────────────────────────
+export function issueRefreshToken(
+  payload: TokenPayload,
+  options?: { familyId?: string }
+): { rawToken: string; record: RefreshTokenRecord } {
+  const db = getDB();
+  if (!Array.isArray(db.refresh_tokens)) {
+    db.refresh_tokens = [];
+  }
+
+  const rawToken = crypto.randomBytes(48).toString('base64url');
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + REFRESH_TOKEN_TTL_MS);
+
+  const record: RefreshTokenRecord = {
+    id: `rt_${crypto.randomUUID()}`,
+    family_id: options?.familyId || `fam_${crypto.randomUUID()}`,
+    token_hash: sha256TokenHash(rawToken),
+    user_id: payload.userId,
+    role: payload.role,
+    teacher_id: payload.teacherId,
+    student_id: payload.studentId,
+    student_doc_id: payload.studentDocId,
+    parent_student_doc_ids: payload.parentStudentDocIds,
+    is_demo: payload.isDemo,
+    email: payload.email,
+    name: payload.name,
+    session_id: payload.sessionId || `sess-${crypto.randomUUID()}`,
+    session_version: payload.sessionVersion ?? 1,
+    expires_at: expiresAt.toISOString(),
+    revoked: false,
+    created_at: now.toISOString(),
+  };
+
+  db.refresh_tokens.unshift(record);
+
+  // Prune expired or excessive refresh tokens (keep latest 3000 records)
+  const cutoffMs = now.getTime() - 24 * 60 * 60 * 1000;
+  if (db.refresh_tokens.length > 3000) {
+    db.refresh_tokens = db.refresh_tokens
+      .filter((r) => new Date(r.expires_at).getTime() > cutoffMs)
+      .slice(0, 3000);
+  }
+
+  return { rawToken, record };
+}
+
+export function setRefreshCookie(res: Response, rawToken: string, req: Request): void {
+  const secure = isHttpsRequest(req);
+  const maxAgeSec = Math.floor(REFRESH_TOKEN_TTL_MS / 1000);
+  const parts = [
+    `${REFRESH_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
+    'Path=/api/auth',
+    `Max-Age=${maxAgeSec}`,
+    'HttpOnly',
+  ];
+  if (secure) {
+    parts.push('SameSite=None', 'Secure', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearRefreshCookie(res: Response, req: Request): void {
+  const secure = isHttpsRequest(req);
+  const parts = [
+    `${REFRESH_COOKIE_NAME}=`,
+    'Path=/api/auth',
+    'Max-Age=0',
+    'HttpOnly',
+  ];
+  if (secure) {
+    parts.push('SameSite=None', 'Secure', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function getRefreshTokenFromRequest(req: Request): string | null {
+  const cookies = parseCookies(req.headers.cookie);
+  const fromCookie = cookies[REFRESH_COOKIE_NAME];
+  if (fromCookie && fromCookie.length >= 20 && fromCookie.length <= 256) {
+    return fromCookie;
+  }
+  return null;
+}
+
+export function revokeUserRefreshTokens(userId: string): void {
+  const db = getDB();
+  if (!Array.isArray(db.refresh_tokens)) return;
+  const now = new Date().toISOString();
+  for (const rt of db.refresh_tokens) {
+    if (rt.user_id === userId && !rt.revoked) {
+      rt.revoked = true;
+      rt.revoked_at = now;
+    }
+  }
+}
+
+export function revokeRefreshFamily(familyId: string): void {
+  const db = getDB();
+  if (!Array.isArray(db.refresh_tokens)) return;
+  const now = new Date().toISOString();
+  for (const rt of db.refresh_tokens) {
+    if (rt.family_id === familyId && !rt.revoked) {
+      rt.revoked = true;
+      rt.revoked_at = now;
+    }
+  }
+}
+
+export function revokeRefreshTokenByRaw(rawToken: string | null): void {
+  if (!rawToken) return;
+  const db = getDB();
+  if (!Array.isArray(db.refresh_tokens)) return;
+  const tokenHash = sha256TokenHash(rawToken);
+  const found = db.refresh_tokens.find((r) => r.token_hash === tokenHash);
+  if (found) {
+    revokeRefreshFamily(found.family_id);
+  }
+}
+
+export function rotateRefreshToken(
+  req: Request,
+  rawToken: string
+):
+  | { ok: true; accessToken: string; newRefreshToken: string; payload: TokenPayload }
+  | { ok: false; error: string; reused?: boolean } {
+  const db = getDB();
+  if (!Array.isArray(db.refresh_tokens)) {
+    return { ok: false, error: 'Invalid refresh session.' };
+  }
+
+  const tokenHash = sha256TokenHash(rawToken);
+  const existing = db.refresh_tokens.find((r) => r.token_hash === tokenHash);
+  if (!existing) {
+    return { ok: false, error: 'Invalid or expired refresh session.' };
+  }
+
+  // Reuse detection: replaying an already-rotated/revoked refresh token revokes the entire family!
+  if (existing.revoked) {
+    revokeRefreshFamily(existing.family_id);
+    saveDB();
+    recordAuditEvent({
+      req,
+      event: 'AUTH_REFRESH_REUSE_DETECTED',
+      severity: 'critical',
+      actorUserId: existing.user_id,
+      actorEmail: existing.email,
+      actorRole: existing.role,
+      outcome: 'blocked',
+      details: { family_id: existing.family_id, token_id: existing.id },
+    });
+    return { ok: false, error: 'Refresh session revoked for security. Please sign in again.', reused: true };
+  }
+
+  if (new Date(existing.expires_at).getTime() <= Date.now()) {
+    existing.revoked = true;
+    existing.revoked_at = new Date().toISOString();
+    saveDB();
+    return { ok: false, error: 'Session expired. Please sign in again.' };
+  }
+
+  const dbUser = db.users.find((u) => u.id === existing.user_id);
+  if (!dbUser) {
+    revokeRefreshFamily(existing.family_id);
+    saveDB();
+    return { ok: false, error: 'Account no longer exists.' };
+  }
+
+  const activeSessionVersion = dbUser.session_version || 1;
+  if (existing.session_version !== activeSessionVersion) {
+    revokeRefreshFamily(existing.family_id);
+    saveDB();
+    return { ok: false, error: 'This session was signed out from another device. Please sign in again.' };
+  }
+
+  const isAdminOwner = isSuperAdminEmail(dbUser.email);
+  if (!isAdminOwner && !dbUser.is_active) {
+    revokeRefreshFamily(existing.family_id);
+    saveDB();
+    return { ok: false, error: 'Your account has been deactivated.' };
+  }
+
+  // Rotate: mark old token revoked, issue fresh token in the same family
+  const newPayload: TokenPayload = {
+    userId: dbUser.id,
+    role: existing.role as Role,
+    teacherId: existing.teacher_id,
+    studentId: existing.student_id,
+    studentDocId: existing.student_doc_id,
+    parentStudentDocIds: existing.parent_student_doc_ids,
+    isDemo: existing.is_demo,
+    email: existing.email,
+    name: existing.name,
+    sessionVersion: activeSessionVersion,
+    sessionId: existing.session_id,
+  };
+
+  const { rawToken: newRaw, record: newRec } = issueRefreshToken(newPayload, {
+    familyId: existing.family_id,
+  });
+  existing.revoked = true;
+  existing.revoked_at = new Date().toISOString();
+  existing.replaced_by = newRec.id;
+
+  const accessToken = generateToken(newPayload);
+  saveDB();
+
+  recordAuditEvent({
+    req,
+    event: 'AUTH_REFRESH_ROTATED',
+    severity: 'info',
+    actorUserId: dbUser.id,
+    actorEmail: dbUser.email,
+    actorRole: existing.role,
+    outcome: 'success',
+    details: { family_id: existing.family_id },
+  });
+
+  return { ok: true, accessToken, newRefreshToken: newRaw, payload: newPayload };
+}
+
+export function validateAuthenticatedToken(token: string):
+  | { ok: true; payload: TokenPayload }
+  | { ok: false; status: number; error: string } {
+  const decoded = verifyAccessToken(token);
+  if (!decoded) {
+    return { ok: false, status: 401, error: 'Invalid or expired token.' };
+  }
+
+  const db = getDB();
+  const dbUser = db.users.find((u) => u.id === decoded.userId);
+  if (!dbUser) {
+    return { ok: false, status: 401, error: 'Account no longer exists. Please sign up or log in again.' };
+  }
+
+  const activeSessionVersion = dbUser.session_version || 1;
+  const tokenSessionVersion = decoded.sessionVersion ?? 1;
+  if (tokenSessionVersion !== activeSessionVersion) {
+    return {
+      ok: false,
+      status: 401,
+      error: 'This session was signed out from another device. Please sign in again.',
+    };
+  }
+
+  const isAdminOwner = isSuperAdminEmail(decoded.email);
+  if (!isAdminOwner) {
+    if (!dbUser.is_active) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Your account has been deactivated. Please contact administration.',
+      };
+    }
+    if (decoded.role?.toUpperCase() === 'TEACHER') {
+      const teacherRec = db.teachers.find(
+        (t) => t.id === decoded.teacherId || t.user_id === decoded.userId
+      );
+      const academyId = teacherRec?.academy_id || teacherRec?.id;
+      if (academyId && Array.isArray(db.suspended_academies) && db.suspended_academies.includes(academyId)) {
+        return { ok: false, status: 403, error: 'This institution account is currently deactivated.' };
+      }
+    } else if (decoded.role?.toUpperCase() === 'STUDENT' || decoded.role?.toUpperCase() === 'PARENT') {
+      const stuRec = db.students.find(
+        (s) => s.id === decoded.studentDocId || s.user_id === decoded.userId
+      );
+      if (stuRec && !stuRec.is_active) {
+        return { ok: false, status: 403, error: 'This student account is currently deactivated.' };
+      }
+      if (stuRec) {
+        const ownerTeacher = db.teachers.find(
+          (t) => t.id === stuRec.teacher_id || t.academy_id === stuRec.teacher_id
+        );
+        const academyId = ownerTeacher?.academy_id || stuRec.teacher_id;
+        if (academyId && Array.isArray(db.suspended_academies) && db.suspended_academies.includes(academyId)) {
+          return { ok: false, status: 403, error: 'Your institution is currently deactivated.' };
+        }
+      }
+    }
+  }
+
+  return { ok: true, payload: decoded };
 }
 
 export async function authenticateToken(
@@ -49,71 +417,27 @@ export async function authenticateToken(
   next: NextFunction
 ): Promise<void> {
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
 
   if (!token) {
     res.status(401).json({ error: 'Authentication required. No token provided.' });
     return;
   }
 
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
-    const db = getDB();
-    const dbUser = db.users.find((u) => u.id === decoded.userId);
-
-    if (!dbUser) {
-      res.status(401).json({ error: 'Account no longer exists. Please sign up or log in again.' });
-      return;
-    }
-
-    const activeSessionVersion = dbUser.session_version || 1;
-    const tokenSessionVersion = decoded.sessionVersion ?? 1;
-    if (tokenSessionVersion !== activeSessionVersion) {
-      res.status(401).json({
-        error: 'This session was signed out from another device. Please sign in again.',
-      });
-      return;
-    }
-
-    const isAdminOwner = isSuperAdminEmail(decoded.email);
-
-    if (!isAdminOwner) {
-      if (!dbUser.is_active) {
-        res.status(403).json({ error: 'Your account has been deactivated. Please contact administration.' });
-        return;
-      }
-      if (decoded.role?.toUpperCase() === 'TEACHER') {
-        const teacherRec = db.teachers.find((t) => t.id === decoded.teacherId || t.user_id === decoded.userId);
-        const academyId = teacherRec?.academy_id || teacherRec?.id;
-        if (academyId && Array.isArray(db.suspended_academies) && db.suspended_academies.includes(academyId)) {
-          res.status(403).json({ error: 'This institution account is currently deactivated.' });
-          return;
-        }
-      } else if (decoded.role?.toUpperCase() === 'STUDENT' || decoded.role?.toUpperCase() === 'PARENT') {
-        const stuRec = db.students.find((s) => s.id === decoded.studentDocId || s.user_id === decoded.userId);
-        if (stuRec && !stuRec.is_active) {
-          res.status(403).json({ error: 'This student account is currently deactivated.' });
-          return;
-        }
-        if (stuRec) {
-          const ownerTeacher = db.teachers.find((t) => t.id === stuRec.teacher_id || t.academy_id === stuRec.teacher_id);
-          const academyId = ownerTeacher?.academy_id || stuRec.teacher_id;
-          if (academyId && Array.isArray(db.suspended_academies) && db.suspended_academies.includes(academyId)) {
-            res.status(403).json({ error: 'Your institution is currently deactivated.' });
-            return;
-          }
-        }
-      }
-    }
-
-    req.user = decoded;
-    next();
-  } catch (err) {
-    res.status(403).json({ error: 'Invalid or expired token.' });
+  const check = validateAuthenticatedToken(token);
+  if (check.ok === false) {
+    const failed = check as { ok: false; status: number; error: string };
+    res.status(failed.status).json({ error: failed.error });
+    return;
   }
+
+  req.user = check.payload;
+  next();
 }
 
-export const SUPER_ADMIN_EMAIL = 'rina09864@gmail.com';
+export const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'rina09864@gmail.com')
+  .trim()
+  .toLowerCase();
 
 export function isSuperAdminEmail(email?: string | null): boolean {
   return typeof email === 'string' && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
@@ -129,6 +453,13 @@ export function requireSuperAdmin(
     return;
   }
   if (!isSuperAdminEmail(req.user.email)) {
+    recordAuditEvent({
+      req,
+      event: 'ACCESS_DENIED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { required_role: 'SUPER_ADMIN' },
+    });
     res.status(403).json({ error: 'Access denied.' });
     return;
   }
@@ -147,6 +478,13 @@ export function requireTeacher(
 
   const role = req.user.role?.toUpperCase();
   if (role !== 'TEACHER' && role !== 'ADMIN') {
+    recordAuditEvent({
+      req,
+      event: 'ACCESS_DENIED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { required_role: 'TEACHER' },
+    });
     res.status(403).json({
       error: 'Access denied. This action requires Teacher administrative privileges.',
     });
@@ -168,6 +506,13 @@ export function requireStudent(
 
   const role = req.user.role?.toUpperCase();
   if (role !== 'STUDENT') {
+    recordAuditEvent({
+      req,
+      event: 'ACCESS_DENIED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { required_role: 'STUDENT' },
+    });
     res.status(403).json({
       error: 'Access denied. This section is strictly for enrolled student accounts.',
     });
@@ -189,6 +534,13 @@ export function requireParent(
 
   const role = req.user.role?.toUpperCase();
   if (role !== 'PARENT') {
+    recordAuditEvent({
+      req,
+      event: 'ACCESS_DENIED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { required_role: 'PARENT' },
+    });
     res.status(403).json({
       error: 'Access denied. This portal is strictly for authenticated Parent / Guardian accounts.',
     });
@@ -298,8 +650,9 @@ export function recordUserLoginActivity(
     ? 'TEACHER'
     : 'STUDENT';
 
+  // Cryptographically random session ID regenerated on every login
   const entry: LoginActivityEntry = {
-    id: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: `sess-${crypto.randomUUID()}`,
     user_id: user.id,
     role: resolvedRole,
     user_name: user.name,
@@ -337,4 +690,3 @@ export function requireAcademyFeature(feature: SchoolFeatureKey) {
     next();
   };
 }
-

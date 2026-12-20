@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { getDB, saveDB } from '../db';
 import { authenticateToken, AuthenticatedRequest, isSuperAdminEmail, parseUserAgentSummary } from '../auth';
+import { cleanString, isSafeExternalOrDataUrl, isSafeUploadDataUrl, isSafeUploadFileName } from '../security';
 import { Doubt, DoubtAttachment, DoubtReply, UserFeedbackItem } from '../../src/types';
 
 export const commonRouter = Router();
@@ -129,15 +130,26 @@ function cleanParam(val: unknown): string | undefined {
   return trimmed;
 }
 
+function normalizeAttachmentType(raw: unknown): DoubtAttachment['type'] {
+  const cleaned = (cleanString(raw, 30) || 'document').toLowerCase();
+  if (cleaned === 'pdf' || cleaned === 'image' || cleaned === 'document' || cleaned === 'other') {
+    return cleaned;
+  }
+  if (cleaned.startsWith('image/')) return 'image';
+  if (cleaned === 'application/pdf') return 'pdf';
+  return 'other';
+}
+
 function normalizeAttachments(raw: unknown): DoubtAttachment[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((att) => att && (att.url || att.dataUrl))
+    .slice(0, 10)
+    .filter((att) => att && isSafeExternalOrDataUrl(att.url || att.dataUrl))
     .map((att) => ({
-      name: String(att.name || 'Attachment'),
-      url: String(att.url || att.dataUrl),
-      type: att.type || 'document',
-      size: att.size ? String(att.size) : undefined,
+      name: cleanString(att.name || 'Attachment', 160) || 'Attachment',
+      url: String(att.url || att.dataUrl).trim(),
+      type: normalizeAttachmentType(att.type),
+      size: att.size ? cleanString(String(att.size), 32) : undefined,
     }));
 }
 
@@ -178,25 +190,33 @@ commonRouter.post('/notifications/read-all', (req: AuthenticatedRequest, res: Re
   res.json({ success: true });
 });
 
-// File Storage Abstraction Endpoint
+// File Storage Abstraction Endpoint (validates filename, MIME, and safe payload type)
 commonRouter.post('/upload', (req: AuthenticatedRequest, res: Response) => {
-  const { fileName, fileType, fileData, fileSize } = req.body;
+  const { fileName, fileType, fileData, fileSize } = req.body || {};
 
-  if (!fileName) {
-    res.status(400).json({ error: 'File name is required.' });
+  if (!isSafeUploadFileName(fileName)) {
+    res.status(400).json({ error: 'Invalid or unsupported file name/type.' });
     return;
   }
 
+  const safeName = cleanString(fileName, 160);
+  if (fileData !== undefined && fileData !== null && fileData !== '') {
+    if (typeof fileData !== 'string' || fileData.length > 14 * 1024 * 1024 || !isSafeUploadDataUrl(fileData)) {
+      res.status(400).json({ error: 'Unsupported or unsafe file payload. Upload PNG, JPG, WebP, GIF, PDF, or Office documents.' });
+      return;
+    }
+  }
+
   const fileUrl =
-    fileData && typeof fileData === 'string' && fileData.startsWith('data:')
+    typeof fileData === 'string' && fileData.startsWith('data:')
       ? fileData
-      : `https://storage.academiq.edu/uploads/${Date.now()}_${encodeURIComponent(fileName)}`;
+      : `https://storage.academiq.edu/uploads/${Date.now()}_${encodeURIComponent(safeName)}`;
 
   res.json({
     url: fileUrl,
-    name: fileName,
-    type: fileType || 'application/pdf',
-    size: fileSize || '1.2 MB',
+    name: safeName,
+    type: cleanString(fileType, 80) || 'application/pdf',
+    size: cleanString(fileSize, 32) || '1.2 MB',
     uploaded_at: new Date().toISOString(),
   });
 });
@@ -262,6 +282,10 @@ commonRouter.get('/doubts', (req: AuthenticatedRequest, res: Response) => {
   }
 
   if (studentIdFilter) {
+    if (scope.role === 'STUDENT' && studentIdFilter !== scope.student!.id) {
+      res.status(403).json({ error: 'You can only filter your own doubts.' });
+      return;
+    }
     list = list.filter((d) => d.student_id === studentIdFilter);
   }
 
@@ -309,11 +333,11 @@ commonRouter.post('/doubts', (req: AuthenticatedRequest, res: Response) => {
     student_class: student?.class_name || 'All Classes',
     student_section: student?.section || 'A',
     student_photo: student?.profile_photo || user?.profile_photo || '',
-    subject: (subject && String(subject).trim()) || 'All Subjects',
-    chapter: chapter ? String(chapter).trim() : '',
-    topic: topic ? String(topic).trim() : '',
-    title: String(title).trim(),
-    description: String(description).trim(),
+    subject: cleanString(subject, 80) || 'All Subjects',
+    chapter: cleanString(chapter, 120),
+    topic: cleanString(topic, 120),
+    title: cleanString(title, 200),
+    description: cleanString(description, 4000),
     attachments: normalizeAttachments(attachments),
     status: 'open',
     priority: priority === 'urgent' ? 'urgent' : 'normal',

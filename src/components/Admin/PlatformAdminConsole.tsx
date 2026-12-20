@@ -969,32 +969,10 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] font-bold text-slate-500 uppercase">Password:</span>
-                        <span className="font-mono text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg select-all">
-                          {isHidden ? '••••••••' : pu.updated_password}
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Status:</span>
+                        <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                          •••••••• (Encrypted)
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setHiddenPasswordUpdateIds((prev) => ({ ...prev, [pu.id]: !prev[pu.id] }))
-                          }
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                          title={isHidden ? 'Show password' : 'Hide password'}
-                        >
-                          {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyPasswordUpdate(pu.id, pu.updated_password)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
-                        >
-                          {copiedPasswordUpdateId === pu.id ? (
-                            <Check className="w-3 h-3" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                          <span>{copiedPasswordUpdateId === pu.id ? 'Copied' : 'Copy'}</span>
-                        </button>
                       </div>
                     </div>
                   );
@@ -1664,25 +1642,13 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
                                       Parent: {s.parent_name} ({s.parent_phone || '—'})
                                     </p>
                                   )}
-                                  {s.student_updated_password && (
+                                  {s.password_updated_at && (
                                     <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px]">
                                       <FileKey2 className="w-3 h-3 text-emerald-600" />
-                                      <span className="text-emerald-800 font-semibold">Updated Password:</span>
-                                      <span className="font-mono font-extrabold text-emerald-900 select-all">
-                                        {s.student_updated_password}
+                                      <span className="text-emerald-800 font-semibold">Password Updated</span>
+                                      <span className="font-mono font-bold text-emerald-900">
+                                        ••••••••
                                       </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleCopyPasswordUpdate(`stu-row-${s.id}`, s.student_updated_password)}
-                                        className="ml-1 text-emerald-700 hover:text-emerald-900 cursor-pointer"
-                                        title="Copy updated password"
-                                      >
-                                        {copiedPasswordUpdateId === `stu-row-${s.id}` ? (
-                                          <Check className="w-3 h-3" />
-                                        ) : (
-                                          <Copy className="w-3 h-3" />
-                                        )}
-                                      </button>
                                     </div>
                                   )}
                                 </div>
@@ -2335,10 +2301,7 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
                           </span>
                         </div>
                         <p className="text-xs text-slate-700">
-                          {pu.student_name} ({pu.student_id} • {pu.class_name} - Sec {pu.section}, {pu.academy_name}) updated their portal password to:{' '}
-                          <span className="font-mono font-extrabold text-emerald-800">
-                            {isHidden ? '••••••••' : pu.updated_password}
-                          </span>
+                          {pu.student_name} ({pu.student_id} • {pu.class_name} - Sec {pu.section}, {pu.academy_name}) updated their portal password (hidden for security).
                         </p>
                         <p className="text-[11px] text-slate-400">
                           Source: {pu.change_source === 'first_login' ? 'First Login Security Setup' : 'Student Profile Settings'} •{' '}
@@ -2348,33 +2311,11 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                          <span className="text-[10px] font-bold uppercase text-emerald-700">New Password:</span>
-                          <span className="font-mono text-xs font-extrabold text-emerald-900 select-all">
-                            {isHidden ? '••••••••' : pu.updated_password}
+                          <span className="text-[10px] font-bold uppercase text-emerald-700">Stored:</span>
+                          <span className="font-mono text-xs font-bold text-emerald-900">
+                            Hashed (Hidden)
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setHiddenPasswordUpdateIds((prev) => ({ ...prev, [pu.id]: !prev[pu.id] }))
-                          }
-                          className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
-                          title={isHidden ? 'Show password' : 'Hide password'}
-                        >
-                          {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyPasswordUpdate(pu.id, pu.updated_password)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          {copiedPasswordUpdateId === pu.id ? (
-                            <Check className="w-3.5 h-3.5" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                          <span>{copiedPasswordUpdateId === pu.id ? 'Copied' : 'Copy'}</span>
-                        </button>
                         {!pu.seen_by_admin && (
                           <button
                             type="button"

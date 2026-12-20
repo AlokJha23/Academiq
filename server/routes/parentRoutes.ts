@@ -235,10 +235,18 @@ parentRouter.post('/leave-request', (req: AuthenticatedRequest, res: Response) =
 
   const cleanFrom = String(from_date || '').trim();
   const cleanTo = String(to_date || cleanFrom).trim();
-  const cleanReason = String(reason || '').trim();
+  const cleanReason = String(reason || '').replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 600);
+  const allowedLeaveTypes = new Set(['sick', 'family', 'personal', 'emergency', 'other']);
+  const safeLeaveType = allowedLeaveTypes.has(String(leave_type || '').trim().toLowerCase())
+    ? String(leave_type).trim().toLowerCase()
+    : 'family';
 
-  if (!cleanFrom || cleanReason.length < 4) {
-    res.status(400).json({ error: 'Please select leave dates and enter a short reason.' });
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(cleanFrom) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(cleanTo) ||
+    cleanReason.length < 4
+  ) {
+    res.status(400).json({ error: 'Please select valid leave dates (YYYY-MM-DD) and enter a short reason.' });
     return;
   }
 
@@ -259,7 +267,7 @@ parentRouter.post('/leave-request', (req: AuthenticatedRequest, res: Response) =
     class_name: targetChild.class_name,
     section: targetChild.section,
     roll_number: targetChild.roll_number,
-    leave_type: (leave_type || 'family') as any,
+    leave_type: safeLeaveType as any,
     from_date: cleanFrom,
     to_date: cleanTo,
     reason: `[Parent Submitted] ${cleanReason}`,

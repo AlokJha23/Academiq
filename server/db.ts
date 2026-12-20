@@ -1,12 +1,19 @@
 import fs from 'fs';
 import path from 'path';
-import bcrypt from 'bcryptjs';
 import {
   hasCloudSqlEnv,
   loadSnapshotFromCloudSQL,
   saveSnapshotToCloudSQL,
   scheduleCloudSqlSync,
 } from './cloudSqlPersistence';
+import {
+  decryptAtRest,
+  encryptAtRest,
+  isAtRestEncryptionConfigured,
+  RefreshTokenRecord,
+  registerAuditSink,
+  SecurityAuditEntry,
+} from './security';
 import {
   User,
   TeacherProfile,
@@ -108,6 +115,11 @@ interface DatabaseSchema {
   login_activities: LoginActivityEntry[];
   feedback_reports: UserFeedbackItem[];
   password_updates: StudentPasswordUpdateLog[];
+  refresh_tokens: RefreshTokenRecord[];
+  audit_logs: SecurityAuditEntry[];
+  system_secrets?: {
+    faculty_passcode_hash?: string;
+  };
 }
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -151,13 +163,50 @@ let db: DatabaseSchema = {
   login_activities: [],
   feedback_reports: [],
   password_updates: [],
+  refresh_tokens: [],
+  audit_logs: [],
 };
 
-// Ensure data folder exists safely
+// Purge any legacy plaintext passwords from students, password_updates, and notifications
+function scrubPlaintextPasswords(schema: DatabaseSchema): boolean {
+  let modified = false;
+  for (const s of schema.students) {
+    if (s && 'student_updated_password' in s && (s as any).student_updated_password !== undefined) {
+      delete (s as any).student_updated_password;
+      modified = true;
+    }
+  }
+  for (const pu of schema.password_updates) {
+    if (pu && pu.updated_password && pu.updated_password !== '••••••••') {
+      pu.updated_password = '••••••••';
+      modified = true;
+    }
+  }
+  for (const n of schema.notifications) {
+    if (
+      n &&
+      n.type === 'security' &&
+      typeof n.message === 'string' &&
+      n.message.includes('updated their password to:')
+    ) {
+      n.message = n.message.replace(/updated their password to:.*$/i, 'updated their password (hidden for security).');
+      modified = true;
+    }
+  }
+  return modified;
+}
+
+// Ensure data folder exists with restrictive permissions
 function ensureDataDir() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+    } else {
+      try {
+        fs.chmodSync(DATA_DIR, 0o700);
+      } catch {
+        // Ignore on filesystems that disallow chmod
+      }
     }
   } catch (err) {
     console.warn('Data directory notice:', err);
@@ -167,18 +216,39 @@ function ensureDataDir() {
 function writeLocalMirror() {
   try {
     ensureDataDir();
-    const serialized = JSON.stringify(db, null, 2);
+    scrubPlaintextPasswords(db);
+    const jsonPayload = JSON.stringify(db, null, 2);
+    const serialized = isAtRestEncryptionConfigured() ? encryptAtRest(jsonPayload) : jsonPayload;
+
     const tempFile = `${DB_FILE}.tmp`;
-    fs.writeFileSync(tempFile, serialized, 'utf-8');
+    fs.writeFileSync(tempFile, serialized, { encoding: 'utf-8', mode: 0o600 });
     fs.renameSync(tempFile, DB_FILE);
 
     const backupTemp = `${DB_BACKUP_FILE}.tmp`;
-    fs.writeFileSync(backupTemp, serialized, 'utf-8');
+    fs.writeFileSync(backupTemp, serialized, { encoding: 'utf-8', mode: 0o600 });
     fs.renameSync(backupTemp, DB_BACKUP_FILE);
   } catch (err) {
     console.error('Failed to save database to disk:', err);
   }
 }
+
+// Debounced audit log persistence so high-frequency events don't spam disk writes
+let auditFlushTimer: ReturnType<typeof setTimeout> | null = null;
+registerAuditSink((entry) => {
+  if (!Array.isArray(db.audit_logs)) db.audit_logs = [];
+  db.audit_logs.unshift(entry);
+  if (db.audit_logs.length > 3000) {
+    db.audit_logs = db.audit_logs.slice(0, 3000);
+  }
+  if (!auditFlushTimer) {
+    auditFlushTimer = setTimeout(() => {
+      auditFlushTimer = null;
+      writeLocalMirror();
+      scheduleCloudSqlSync(() => db);
+    }, 1500);
+    if (typeof auditFlushTimer.unref === 'function') auditFlushTimer.unref();
+  }
+});
 
 // Save database atomically to disk and queue Cloud SQL PostgreSQL sync
 export function saveDB() {
@@ -187,7 +257,7 @@ export function saveDB() {
 }
 
 function hydrateSchema(parsed: any): DatabaseSchema {
-  return {
+  const schema: DatabaseSchema = {
     users: Array.isArray(parsed?.users) ? parsed.users : [],
     teachers: Array.isArray(parsed?.teachers) ? parsed.teachers : [],
     students: Array.isArray(parsed?.students) ? parsed.students : [],
@@ -224,7 +294,15 @@ function hydrateSchema(parsed: any): DatabaseSchema {
     login_activities: Array.isArray(parsed?.login_activities) ? parsed.login_activities : [],
     feedback_reports: Array.isArray(parsed?.feedback_reports) ? parsed.feedback_reports : [],
     password_updates: Array.isArray(parsed?.password_updates) ? parsed.password_updates : [],
+    refresh_tokens: Array.isArray(parsed?.refresh_tokens) ? parsed.refresh_tokens : [],
+    audit_logs: Array.isArray(parsed?.audit_logs) ? parsed.audit_logs : [],
+    system_secrets:
+      parsed?.system_secrets && typeof parsed.system_secrets === 'object'
+        ? { faculty_passcode_hash: parsed.system_secrets.faculty_passcode_hash }
+        : undefined,
   };
+  scrubPlaintextPasswords(schema);
+  return schema;
 }
 
 // Initialize clean empty database
@@ -256,10 +334,17 @@ export function isCloudSqlActive(): boolean {
 export async function initDB(): Promise<void> {
   ensureDataDir();
 
+  if (process.env.NODE_ENV === 'production' && !isAtRestEncryptionConfigured()) {
+    console.warn(
+      '[Security] DATA_ENCRYPTION_KEY is not configured. Set a strong secret (>=16 chars) to enable AES-256-GCM encryption at rest for snapshots.'
+    );
+  }
+
   let localSchema: DatabaseSchema | null = null;
   if (fs.existsSync(DB_FILE)) {
     try {
-      const data = fs.readFileSync(DB_FILE, 'utf-8');
+      const raw = fs.readFileSync(DB_FILE, 'utf-8');
+      const data = decryptAtRest(raw);
       localSchema = hydrateSchema(JSON.parse(data));
     } catch (err) {
       console.error('Failed to parse primary database file. Checking backup...', err);
@@ -267,7 +352,8 @@ export async function initDB(): Promise<void> {
   }
   if (!localSchema && fs.existsSync(DB_BACKUP_FILE)) {
     try {
-      const backupData = fs.readFileSync(DB_BACKUP_FILE, 'utf-8');
+      const backupRaw = fs.readFileSync(DB_BACKUP_FILE, 'utf-8');
+      const backupData = decryptAtRest(backupRaw);
       localSchema = hydrateSchema(JSON.parse(backupData));
     } catch (backupErr) {
       console.error('Backup database recovery failed:', backupErr);
@@ -326,4 +412,3 @@ export function replaceDB(nextRaw: any): DatabaseSchema {
 }
 
 export { hydrateSchema };
-

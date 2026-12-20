@@ -29,19 +29,31 @@ const API_BASE = '/api';
 // when /api/* returns non-JSON 404/405 or SPA index.html so subsequent calls skip network 404s.
 let staticBackendUnavailable = false;
 
-function getValidToken(): string | null {
+// Access tokens live strictly in memory (never stored in localStorage);
+// session persistence across reloads uses the HttpOnly rotating refresh cookie.
+let inMemoryAccessToken: string | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token && token !== 'null' && token !== 'undefined' && token.trim() ? token : null;
   try {
-    const token = localStorage.getItem('edupulse_token');
-    if (!token || token === 'null' || token === 'undefined' || !token.trim()) {
-      return null;
-    }
-    return token;
+    // Purge legacy localStorage JWT if present
+    localStorage.removeItem('edupulse_token');
   } catch {
-    return null;
+    // ignore
   }
 }
 
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+function getValidToken(): string | null {
+  return inMemoryAccessToken;
+}
+
 function notifyAuthExpired() {
+  inMemoryAccessToken = null;
   try {
     localStorage.removeItem('edupulse_token');
   } catch {
@@ -52,10 +64,48 @@ function notifyAuthExpired() {
   }
 }
 
+export async function refreshSession(): Promise<string | null> {
+  if (staticBackendUnavailable) return null;
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'Academiq',
+        },
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        return null;
+      }
+      if (!res.ok) {
+        return null;
+      }
+      const data = await res.json();
+      if (data && typeof data.token === 'string' && data.token.trim()) {
+        setAccessToken(data.token);
+        return data.token;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
 function getHeaders(): HeadersInit {
   const token = getValidToken();
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'Academiq',
   };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
@@ -120,10 +170,28 @@ async function apiFetch(url: string, init?: RequestInit, timeoutMs?: number): Pr
   if (staticBackendUnavailable) {
     throw new HttpError('Backend unavailable on static deployment (using local persistent storage).', 503, true);
   }
-  if (timeoutMs && timeoutMs > 0) {
-    return await fetchWithTimeout(url, init, timeoutMs);
+  const mergedInit: RequestInit = {
+    credentials: 'include',
+    ...init,
+    headers: {
+      'X-Requested-With': 'Academiq',
+      ...(init?.headers || {}),
+    },
+  };
+  const exec = () => (timeoutMs && timeoutMs > 0 ? fetchWithTimeout(url, mergedInit, timeoutMs) : fetch(url, mergedInit));
+  const res = await exec();
+
+  // Single-flight automatic refresh on expired short-lived access token
+  if (res.status === 401 && !url.includes('/api/auth/refresh') && !url.includes('/api/auth/login') && !url.includes('/api/auth/logout')) {
+    const newToken = await refreshSession();
+    if (newToken) {
+      const retryHeaders = new Headers(mergedInit.headers || {});
+      retryHeaders.set('Authorization', `Bearer ${newToken}`);
+      const retryInit: RequestInit = { ...mergedInit, headers: retryHeaders };
+      return timeoutMs && timeoutMs > 0 ? fetchWithTimeout(url, retryInit, timeoutMs) : fetch(url, retryInit);
+    }
   }
-  return await fetch(url, init);
+  return res;
 }
 
 async function fetchJsonWithRetry<T>(
@@ -228,12 +296,14 @@ export const api = {
         `${API_BASE}/auth/teacher/login`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
           body: JSON.stringify({ identifier, password }),
         },
         15000
       );
       const data = await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+      if (data?.token) setAccessToken(data.token);
       OfflineStorageEngine.upsertAuthenticatedSnapshot(data, password);
       return data;
     } catch (err: any) {
@@ -246,24 +316,17 @@ export const api = {
   },
 
   async verifyTeacherPasscode(passcode: string): Promise<{ valid: boolean; academy_name?: string; academy_code?: string; academy_logo?: string; error?: string }> {
-    try {
-      const res = await fetchWithTimeout(
-        `${API_BASE}/auth/verify-teacher-passcode`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ passcode }),
-        },
-        12000
-      );
-      return await handleResponse<{ valid: boolean; academy_name?: string; academy_code?: string; academy_logo?: string; error?: string }>(res);
-    } catch (err: any) {
-      if (!shouldUseOfflineFallback(err)) throw err;
-      if (verifyFacultyPasscodeDigest(passcode)) {
-        return { valid: true };
-      }
-      throw new Error('Invalid Faculty Authorization Passcode. Please contact your institution administrator.');
-    }
+    const res = await fetchWithTimeout(
+      `${API_BASE}/auth/verify-teacher-passcode`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
+        body: JSON.stringify({ passcode }),
+      },
+      12000
+    );
+    return await handleResponse<{ valid: boolean; academy_name?: string; academy_code?: string; academy_logo?: string; error?: string }>(res);
   },
 
   async teacherSignup(payload: any): Promise<AuthResponse> {
@@ -272,12 +335,14 @@ export const api = {
         `${API_BASE}/auth/teacher/signup`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
           body: JSON.stringify(payload),
         },
         18000
       );
       const data = await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+      if (data?.token) setAccessToken(data.token);
       OfflineStorageEngine.upsertAuthenticatedSnapshot(data, payload?.password);
       return data;
     } catch (err: any) {
@@ -295,12 +360,14 @@ export const api = {
         `${API_BASE}/auth/student/login`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
           body: JSON.stringify({ identifier, password }),
         },
         15000
       );
       const data = await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+      if (data?.token) setAccessToken(data.token);
       OfflineStorageEngine.upsertAuthenticatedSnapshot(data, password);
       return data;
     } catch (err: any) {
@@ -317,12 +384,15 @@ export const api = {
       `${API_BASE}/auth/parent/login`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
         body: JSON.stringify({ identifier, password }),
       },
       15000
     );
-    return await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+    const data = await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+    if (data?.token) setAccessToken(data.token);
+    return data;
   },
 
   async demoLogin(role: 'TEACHER' | 'STUDENT' | 'PARENT'): Promise<AuthResponse> {
@@ -330,12 +400,33 @@ export const api = {
       `${API_BASE}/auth/demo-login`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
         body: JSON.stringify({ role }),
       },
       15000
     );
-    return await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+    const data = await handleResponse<AuthResponse>(res, { isAuthAttempt: true });
+    if (data?.token) setAccessToken(data.token);
+    return data;
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await fetchWithTimeout(
+        `${API_BASE}/auth/logout`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Academiq' },
+        },
+        8000
+      );
+    } catch {
+      // Always clear client session cleanly even if offline
+    } finally {
+      setAccessToken(null);
+    }
   },
 
   async changePassword(payload: {
@@ -344,7 +435,7 @@ export const api = {
     confirm_password?: string;
   }) {
     try {
-      const res = await fetchWithTimeout(
+      const res = await apiFetch(
         `${API_BASE}/auth/change-password`,
         {
           method: 'POST',
@@ -353,7 +444,8 @@ export const api = {
         },
         15000
       );
-      const result = await handleResponse<{ success: boolean; message: string }>(res);
+      const result = await handleResponse<{ success: boolean; token?: string; message: string }>(res);
+      if (result?.token) setAccessToken(result.token);
       OfflineStorageEngine.syncPasswordChangeFromClient(payload.new_password);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('academiq:notifications-updated'));
@@ -370,6 +462,9 @@ export const api = {
   },
 
   async getMe(): Promise<any> {
+    if (!getValidToken()) {
+      await refreshSession();
+    }
     if (!getValidToken()) {
       throw new HttpError('Authentication required. No token provided.', 401);
     }

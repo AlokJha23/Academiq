@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -11,6 +12,10 @@ import { chatbotRouter } from './server/routes/chatbotRoutes';
 import { superAdminRouter } from './server/routes/superAdminRoutes';
 import { parentRouter } from './server/routes/parentRoutes';
 import {
+  createRateLimiter,
+  isAllowedOrigin,
+} from './server/security';
+import {
   injectRouteSeoIntoHtml,
   renderRobotsTxt,
   renderSitemapXml,
@@ -19,28 +24,35 @@ import {
 
 dotenv.config();
 
-// Global process error guards
+// Global process error guards (never dump full env/secrets)
 process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled Rejection:', reason);
+  console.error('Unhandled Rejection:', reason instanceof Error ? reason.name : 'UnknownError');
 });
 process.on('uncaughtException', (err) => {
-  console.error('Uncaught Exception:', err);
+  console.error('Uncaught Exception:', err?.name || 'Error', err?.message || '');
 });
 
 async function startServer() {
   const app = express();
   const PORT = 3000;
+  const isProd = process.env.NODE_ENV === 'production';
+
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   // Initialize and hydrate database from Cloud SQL + local backup safely
   try {
     await initDB();
   } catch (dbErr) {
-    console.error('Database initialization warning:', dbErr);
+    console.error('Database initialization warning:', dbErr instanceof Error ? dbErr.message : 'InitError');
   }
 
-  // Force HTTPS on proxied production hosts (never break local localhost/127.0.0.1) & apply security headers
+  // Request ID, HTTPS redirect, strict security headers & allowlisted CORS
   app.use((req, res, next) => {
+    const requestId = crypto.randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    (req as any).requestId = requestId;
+
     const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
     const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '');
     const hostname = hostHeader.split(':')[0].toLowerCase();
@@ -62,25 +74,92 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
 
-    const origin = req.headers.origin;
-    if (origin) {
+    // Content Security Policy tuned for React/Vite + Google Fonts + AI Studio iframe embedding
+    const scriptSrc = isProd
+      ? "script-src 'self' https://fonts.googleapis.com"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com";
+    const connectSrc = isProd
+      ? "connect-src 'self' https:"
+      : "connect-src 'self' https: http: ws: wss:";
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        scriptSrc,
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' data: blob: https:",
+        connectSrc,
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.run.app",
+      ].join('; ')
+    );
+
+    // Strict CORS allowlist (never reflect arbitrary untrusted origins)
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (origin && isAllowedOrigin(origin, req)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+      res.setHeader('Access-Control-Max-Age', '600');
     }
     if (req.method === 'OPTIONS') {
+      if (origin && !isAllowedOrigin(origin, req)) {
+        res.status(403).end();
+        return;
+      }
       res.status(204).end();
       return;
     }
     next();
   });
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  // Health check
+  // Tight per-route body size limits instead of a blanket 50MB limit
+  const smallJsonParser = express.json({ limit: '256kb' });
+  const mediumJsonParser = express.json({ limit: '2mb' });
+  const uploadJsonParser = express.json({ limit: '15mb' });
+
+  const uploadPathRegex =
+    /^\/api\/(upload|teacher\/(materials|school-profile|staff\/academy|gallery|students\/bulk-import)|super-admin\/(gallery|schools\/[^/]+\/branding|vault\/restore))/i;
+
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/auth') || req.path.startsWith('/api/chatbot') || req.path.startsWith('/api/parent')) {
+      smallJsonParser(req, res, next);
+      return;
+    }
+    if (uploadPathRegex.test(req.path)) {
+      uploadJsonParser(req, res, next);
+      return;
+    }
+    mediumJsonParser(req, res, next);
+  });
+  app.use(express.urlencoded({ extended: true, limit: '256kb' }));
+
+  // Baseline API rate limiter (skips health checks)
+  app.use(
+    '/api',
+    createRateLimiter({
+      name: 'api_global',
+      windowMs: 60 * 1000,
+      max: 300,
+      skip: (req) => req.path === '/health',
+      message: 'Rate limit exceeded. Please slow down and try again shortly.',
+    })
+  );
+
+  // Health check (minimal non-sensitive response)
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       status: 'ok',
       timestamp: new Date().toISOString(),
@@ -114,6 +193,7 @@ async function startServer() {
   // Public CORS & caching on social share images and brand icons for crawlers
   app.use(['/social-preview.jpg', '/social-teachers.jpg', '/social-students.jpg', '/social-tests.jpg', '/social-notes.jpg', '/social-community.jpg', '/logo.png', '/icon.svg'], (_req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     next();
   });
@@ -127,21 +207,34 @@ async function startServer() {
   app.use('/api/parent', parentRouter);
   app.use('/api', commonRouter);
 
-  // 404 handler for unmatched API routes - guarantees API calls never fall through to Vite HTML
-  app.all('/api/*', (req, res) => {
-    res.status(404).json({ error: `API route not found: ${req.method} ${req.url}` });
+  // 404 handler for unmatched API routes (never reflect raw URL)
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
   });
 
-  // Global API error handler ensuring JSON responses
-  app.use('/api', (err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    console.error('Unhandled API Error:', err);
+  // Global API error handler (never leak stack traces or internal errors in responses)
+  app.use('/api', (err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const requestId = (req as any).requestId || 'unknown';
+    console.error(`[API Error][${requestId}]`, err?.name || 'Error', err?.type || '', err?.status || 500);
     if (err?.type === 'entity.too.large' || err?.status === 413) {
       res.status(413).json({
-        error: 'Uploaded file is too large (max 50MB). Please upload smaller files or compress photos/PDFs.',
+        error: 'Request payload is too large. Please upload smaller or compressed files.',
       });
       return;
     }
-    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+    if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && (err as { status?: number }).status === 400)) {
+      res.status(400).json({ error: 'Malformed JSON request body.' });
+      return;
+    }
+    const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (status >= 500) {
+      res.status(status).json({
+        error: 'Internal server error. Please try again later.',
+        request_id: requestId,
+      });
+      return;
+    }
+    res.status(status).json({ error: 'Request could not be processed.', request_id: requestId });
   });
 
   const isHtmlPageRequest = (req: express.Request) => {
@@ -155,14 +248,13 @@ async function startServer() {
     ) {
       return false;
     }
-    // Skip asset files with extensions other than .html
     const ext = path.extname(p).toLowerCase();
     if (ext && ext !== '.html') return false;
     return true;
   };
 
   // Vite integration in dev, Static serving in production
-  if (process.env.NODE_ENV !== 'production') {
+  if (!isProd) {
     const enableHmr = process.env.ENABLE_HMR === 'true' && process.env.DISABLE_HMR !== 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -285,13 +377,20 @@ self.addEventListener('fetch', () => {
     });
   }
 
+  // Fallback global error handler for non-API routes (no stack trace exposure)
+  app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const requestId = (req as any).requestId || 'unknown';
+    console.error(`[Server Error][${requestId}]`, err?.name || 'Error');
+    if (res.headersSent) return;
+    res.status(500).type('text/plain; charset=utf-8').send('An unexpected error occurred.');
+  });
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Academiq Education Server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Fatal server startup error:', err);
+  console.error('Fatal server startup error:', err instanceof Error ? err.message : 'StartupError');
   process.exit(1);
 });
-
