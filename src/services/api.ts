@@ -3421,6 +3421,84 @@ export const api = {
         return OfflineStorageEngine.markAdminPasswordUpdatesSeen(id);
       }
     },
+
+    async getAuditLogs(params?: { severity?: string; event?: string; limit?: number }): Promise<{
+      total: number;
+      logs: Array<{
+        id: string;
+        event: string;
+        severity: 'info' | 'warn' | 'critical';
+        actor_user_id?: string;
+        actor_email?: string;
+        actor_role?: string;
+        ip_address?: string;
+        user_agent?: string;
+        path?: string;
+        outcome: string;
+        details?: Record<string, any>;
+        created_at: string;
+      }>;
+    }> {
+      const qs = buildQueryString(params as any);
+      const res = await apiFetch(`${API_BASE}/super-admin/audit-logs${qs}`, {
+        headers: getHeaders(),
+      });
+      return await handleResponse<any>(res);
+    },
+
+    async getBackups(): Promise<{
+      total: number;
+      backups: Array<{
+        id: string;
+        label: string;
+        reason: 'manual' | 'startup_auto' | 'pre_restore' | 'pre_promotion' | 'pre_status_change';
+        triggered_by: string;
+        created_at: string;
+        size_bytes: number;
+        counts: Record<string, number>;
+      }>;
+    }> {
+      const res = await apiFetch(`${API_BASE}/super-admin/backups`, {
+        headers: getHeaders(),
+      });
+      return await handleResponse<any>(res);
+    },
+
+    async createBackup(label?: string): Promise<{ success: boolean; backup: any; message: string }> {
+      const res = await apiFetch(`${API_BASE}/super-admin/backups`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(label ? { label } : {}),
+      });
+      return await handleResponse<any>(res);
+    },
+
+    async downloadBackup(id: string): Promise<Blob> {
+      const res = await apiFetch(`${API_BASE}/super-admin/backups/${encodeURIComponent(id)}/download`, {
+        headers: getHeaders(),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Unable to download backup.');
+      }
+      return await res.blob();
+    },
+
+    async restoreBackup(id: string): Promise<{ success: boolean; summary: any; message: string }> {
+      const res = await apiFetch(`${API_BASE}/super-admin/backups/${encodeURIComponent(id)}/restore`, {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+      return await handleResponse<any>(res);
+    },
+
+    async deleteBackup(id: string): Promise<{ success: boolean; message: string }> {
+      const res = await apiFetch(`${API_BASE}/super-admin/backups/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+      });
+      return await handleResponse<any>(res);
+    },
   },
 
   parent: {

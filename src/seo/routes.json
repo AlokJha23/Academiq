@@ -97,6 +97,18 @@
       "defaultRole": "STUDENT",
       "defaultView": "gallery",
       "eyebrow": "School Gallery"
+    },
+    {
+      "path": "/privacy-policy",
+      "title": "Privacy Policy – Academiq Education Suite",
+      "description": "Read how Academiq protects school, teacher, student, and parent records with tenant isolation, encryption, zero ad tracking, and clear data controls.",
+      "ogDescription": "Official Privacy Policy for Academiq covering data security, student privacy, and user controls.",
+      "keywords": "Academiq privacy policy, student data protection, school app privacy, edtech data security",
+      "imagePath": "/social-preview.jpg",
+      "imageAlt": "Academiq Official Privacy Policy",
+      "robots": "index, follow",
+      "ogType": "article",
+      "eyebrow": "Privacy Policy"
     }
   ],
   "notFound": {

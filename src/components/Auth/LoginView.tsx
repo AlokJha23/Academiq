@@ -44,9 +44,10 @@ type TabMode = 'teacher_login' | 'student_login' | 'parent_login' | 'teacher_sig
 
 interface LoginViewProps {
   initialRole?: 'TEACHER' | 'STUDENT' | 'PARENT';
+  onOpenPrivacyPolicy?: () => void;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacyPolicy }) => {
   const {
     loginTeacher,
     signupTeacher,
@@ -61,6 +62,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole }) => {
   const [legalTab, setLegalTab] = useState<LegalHelpTab>('privacy');
 
   const openLegal = (nextTab: LegalHelpTab) => {
+    if (nextTab === 'privacy' && onOpenPrivacyPolicy) {
+      onOpenPrivacyPolicy();
+      return;
+    }
     setLegalTab(nextTab);
     setLegalModalOpen(true);
   };

@@ -48,6 +48,31 @@ import {
 } from '../src/types';
 import { SchoolFeatureKey } from '../src/utils/featureFlags';
 
+export interface AdminBackupCounts {
+  schools: number;
+  users: number;
+  teachers: number;
+  students: number;
+  classes: number;
+  tests: number;
+  marks: number;
+  attendance: number;
+  materials: number;
+  doubts: number;
+  audit_logs: number;
+}
+
+export interface AdminBackupSnapshot {
+  id: string;
+  label: string;
+  reason: 'manual' | 'startup_auto' | 'pre_restore' | 'pre_promotion' | 'pre_status_change';
+  triggered_by: string;
+  created_at: string;
+  size_bytes: number;
+  counts: AdminBackupCounts;
+  data: Record<string, any>;
+}
+
 interface DatabaseSchema {
   users: User[];
   teachers: TeacherProfile[];
@@ -117,6 +142,7 @@ interface DatabaseSchema {
   password_updates: StudentPasswordUpdateLog[];
   refresh_tokens: RefreshTokenRecord[];
   audit_logs: SecurityAuditEntry[];
+  admin_backups: AdminBackupSnapshot[];
   system_secrets?: {
     faculty_passcode_hash?: string;
   };
@@ -165,6 +191,7 @@ let db: DatabaseSchema = {
   password_updates: [],
   refresh_tokens: [],
   audit_logs: [],
+  admin_backups: [],
 };
 
 // Purge any legacy plaintext passwords from students, password_updates, and notifications
@@ -296,6 +323,7 @@ function hydrateSchema(parsed: any): DatabaseSchema {
     password_updates: Array.isArray(parsed?.password_updates) ? parsed.password_updates : [],
     refresh_tokens: Array.isArray(parsed?.refresh_tokens) ? parsed.refresh_tokens : [],
     audit_logs: Array.isArray(parsed?.audit_logs) ? parsed.audit_logs : [],
+    admin_backups: Array.isArray(parsed?.admin_backups) ? parsed.admin_backups.slice(0, 12) : [],
     system_secrets:
       parsed?.system_secrets && typeof parsed.system_secrets === 'object'
         ? { faculty_passcode_hash: parsed.system_secrets.faculty_passcode_hash }
@@ -374,6 +402,7 @@ export async function initDB(): Promise<void> {
 
   if (cloudSchema && cloudScore >= localScore && cloudScore > 0) {
     db = cloudSchema;
+    ensureStartupBackup();
     writeLocalMirror();
     console.log('[DB] Hydrated database cleanly from Cloud SQL PostgreSQL.');
     return;
@@ -381,6 +410,7 @@ export async function initDB(): Promise<void> {
 
   if (localSchema) {
     db = localSchema;
+    ensureStartupBackup();
     writeLocalMirror();
     console.log('[DB] Database loaded from local disk.');
     if (hasCloudSqlEnv() && (!cloudSchema || localScore > cloudScore)) {
@@ -400,13 +430,129 @@ export async function initDB(): Promise<void> {
   }
 }
 
+const MAX_ADMIN_BACKUPS = 8;
+
+function sanitizeRecordForBackup<T extends Record<string, any>>(item: T): T {
+  const clone: Record<string, any> = { ...item };
+  delete clone.password_hash;
+  delete clone.student_updated_password;
+  return clone as T;
+}
+
+export function createAdminBackupSnapshot(params: {
+  label?: string;
+  reason: AdminBackupSnapshot['reason'];
+  triggeredBy?: string;
+}): AdminBackupSnapshot {
+  if (!Array.isArray(db.admin_backups)) {
+    db.admin_backups = [];
+  }
+  const academyIds = new Set(
+    (db.teachers || []).map((t) => t.academy_id || t.id).filter(Boolean)
+  );
+  const counts: AdminBackupCounts = {
+    schools: academyIds.size,
+    users: db.users?.length || 0,
+    teachers: db.teachers?.length || 0,
+    students: db.students?.length || 0,
+    classes: db.classes?.length || 0,
+    tests: db.tests?.length || 0,
+    marks: db.marks?.length || 0,
+    attendance: db.attendance?.length || 0,
+    materials: db.materials?.length || 0,
+    doubts: db.doubts?.length || 0,
+    audit_logs: db.audit_logs?.length || 0,
+  };
+
+  // Exclude nested admin_backups, refresh_tokens, system_secrets & password hashes to prevent recursion/leaks
+  const safeSnapshot: Record<string, any> = {
+    ...db,
+    users: (db.users || []).map((u) => sanitizeRecordForBackup(u)),
+    students: (db.students || []).map((s) => sanitizeRecordForBackup(s)),
+    password_updates: (db.password_updates || []).map((pu) => ({
+      ...pu,
+      updated_password: '••••••••',
+    })),
+    refresh_tokens: [],
+    admin_backups: [],
+    audit_logs: (db.audit_logs || []).slice(0, 500),
+    system_secrets: undefined,
+  };
+
+  const serialized = JSON.stringify(safeSnapshot);
+  const now = new Date().toISOString();
+  const snapshot: AdminBackupSnapshot = {
+    id: `bkp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    label: (params.label || '').trim().slice(0, 80) || `${params.reason.replace(/_/g, ' ')} backup`,
+    reason: params.reason,
+    triggered_by: (params.triggeredBy || 'system').slice(0, 120),
+    created_at: now,
+    size_bytes: Buffer.byteLength(serialized, 'utf-8'),
+    counts,
+    data: safeSnapshot,
+  };
+
+  db.admin_backups.unshift(snapshot);
+  if (db.admin_backups.length > MAX_ADMIN_BACKUPS) {
+    db.admin_backups = db.admin_backups.slice(0, MAX_ADMIN_BACKUPS);
+  }
+  saveDB();
+  return snapshot;
+}
+
+export function ensureStartupBackup() {
+  if ((db.users?.length || 0) === 0 && (db.teachers?.length || 0) === 0) return;
+  if (!Array.isArray(db.admin_backups)) db.admin_backups = [];
+  const latest = db.admin_backups[0];
+  const twelveHoursMs = 12 * 60 * 60 * 1000;
+  if (!latest || Date.now() - new Date(latest.created_at).getTime() > twelveHoursMs) {
+    createAdminBackupSnapshot({
+      label: 'Automatic Startup Safety Backup',
+      reason: 'startup_auto',
+      triggeredBy: 'system',
+    });
+    console.log('[DB] Created automatic startup safety backup inside Admin Backups.');
+  }
+}
+
 // Export database accessors
 export function getDB(): DatabaseSchema {
   return db;
 }
 
 export function replaceDB(nextRaw: any): DatabaseSchema {
+  const existingBackups = Array.isArray(db.admin_backups) ? db.admin_backups : [];
+  const existingSecrets = db.system_secrets;
+  const existingRefreshTokens = Array.isArray(db.refresh_tokens) ? db.refresh_tokens : [];
+  const existingHashesById = new Map(
+    (db.users || []).filter((u) => u?.id && u?.password_hash).map((u) => [u.id, u.password_hash])
+  );
+  const existingHashesByEmail = new Map(
+    (db.users || [])
+      .filter((u) => u?.email && u?.password_hash)
+      .map((u) => [u.email.trim().toLowerCase(), u.password_hash])
+  );
+
   db = hydrateSchema(nextRaw);
+
+  // Restore stripped password_hash values from current live records so no user loses login access
+  for (const u of db.users) {
+    if (!u.password_hash) {
+      const savedHash =
+        existingHashesById.get(u.id) ||
+        (u.email ? existingHashesByEmail.get(u.email.trim().toLowerCase()) : undefined);
+      if (savedHash) u.password_hash = savedHash;
+    }
+  }
+  if ((!Array.isArray(db.admin_backups) || db.admin_backups.length === 0) && existingBackups.length > 0) {
+    db.admin_backups = existingBackups;
+  }
+  if ((!Array.isArray(db.refresh_tokens) || db.refresh_tokens.length === 0) && existingRefreshTokens.length > 0) {
+    db.refresh_tokens = existingRefreshTokens;
+  }
+  if (!db.system_secrets && existingSecrets) {
+    db.system_secrets = existingSecrets;
+  }
   saveDB();
   return db;
 }

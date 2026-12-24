@@ -422,8 +422,8 @@ export const SupportChatWidget: React.FC<{ hasBottomNav?: boolean }> = ({
 
     const historyPayload = messages
       .filter((m) => m.id !== 'welcome-1')
-      .slice(-12)
-      .map((m) => ({ role: m.role, text: m.text }));
+      .slice(-6)
+      .map((m) => ({ role: m.role, text: m.text.slice(0, 1200) }));
 
     if (!textOverride) {
       setInput('');

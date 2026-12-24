@@ -16,6 +16,7 @@ import { NotFoundPage } from './components/Common/NotFoundPage';
 import { LegalHelpModal, LegalHelpTab } from './components/Common/LegalHelpModal';
 import { FeedbackModal } from './components/Common/FeedbackModal';
 import { OnboardingTourModal } from './components/Common/OnboardingTourModal';
+import { PrivacyPolicyPage } from './components/Common/PrivacyPolicyPage';
 import { WorkspaceSkeleton } from './components/Common/AnimatedModal';
 import { ToastProvider, emitToast } from './components/Common/ToastContext';
 import { QuickActionsFab } from './components/Common/QuickActionsFab';
@@ -199,8 +200,38 @@ const AppContent: React.FC = () => {
   }, [splashExiting, splashOverlayVisible]);
 
   const isNotFound = !isKnownAppPath(pathname);
+  const isPrivacyPolicyRoute = normalizeSeoPath(pathname) === '/privacy-policy';
+  const [returnPathFromPrivacy, setReturnPathFromPrivacy] = useState<string>('/');
+
+  const openPrivacyPolicyPage = () => {
+    const currentNormalized = normalizeSeoPath(pathname);
+    if (currentNormalized !== '/privacy-policy') {
+      setReturnPathFromPrivacy(pathname || '/');
+    }
+    if (window.location.pathname !== '/privacy-policy') {
+      window.history.pushState({}, '', '/privacy-policy');
+    }
+    setPathname('/privacy-policy');
+    setIsSidebarOpen(false);
+    setLegalHelpModal((prev) => ({ ...prev, open: false }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackFromPrivacyPolicy = () => {
+    const target =
+      normalizeSeoPath(returnPathFromPrivacy) === '/privacy-policy'
+        ? '/'
+        : returnPathFromPrivacy || '/';
+    window.history.pushState({}, '', target);
+    setPathname(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const openLegalHelp = (tab: LegalHelpTab = 'privacy') => {
+    if (tab === 'privacy') {
+      openPrivacyPolicyPage();
+      return;
+    }
     setLegalHelpModal({ open: true, tab });
   };
 
@@ -333,6 +364,15 @@ const AppContent: React.FC = () => {
     }
   }, [isNotFound, pathname, teacher?.academy_name, teacher?.institution, student?.academy_name]);
 
+  if (isPrivacyPolicyRoute) {
+    return (
+      <>
+        <PrivacyPolicyPage onBack={handleBackFromPrivacyPolicy} />
+        <CookieConsentBanner />
+      </>
+    );
+  }
+
   if (isNotFound) {
     return (
       <>
@@ -414,7 +454,10 @@ const AppContent: React.FC = () => {
     return (
       <>
         {splashOverlay}
-        <LoginView initialRole={getRouteSeoMetadata(pathname).defaultRole} />
+        <LoginView
+          initialRole={getRouteSeoMetadata(pathname).defaultRole}
+          onOpenPrivacyPolicy={openPrivacyPolicyPage}
+        />
         <PasscodeNoticeModal
           open={!splashOverlayVisible && !passcodeNoticeDismissed}
           onClose={() => setPasscodeNoticeDismissed(true)}

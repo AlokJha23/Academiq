@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { Router, Response } from 'express';
-import { getDB, saveDB, replaceDB, hydrateSchema } from '../db';
+import { getDB, saveDB, replaceDB, hydrateSchema, createAdminBackupSnapshot } from '../db';
 import {
   authenticateToken,
   requireSuperAdmin,
@@ -479,6 +479,12 @@ superAdminRouter.patch('/schools/:academyId/status', (req: AuthenticatedRequest,
   if (!Array.isArray(db.suspended_academies)) {
     db.suspended_academies = [];
   }
+
+  createAdminBackupSnapshot({
+    label: `Before ${is_active ? 'activating' : 'suspending'} ${group.academy_name}`,
+    reason: 'pre_status_change',
+    triggeredBy: req.user?.email || 'super-admin',
+  });
 
   if (is_active) {
     db.suspended_academies = db.suspended_academies.filter((id) => id !== academyId);
@@ -1167,6 +1173,12 @@ superAdminRouter.post('/vault/restore', (req: AuthenticatedRequest, res: Respons
   const normalizedIncoming = hydrateSchema(incomingDb);
   const currentDb = getDB();
 
+  createAdminBackupSnapshot({
+    label: `Before vault ${restoreMode} restore`,
+    reason: 'pre_restore',
+    triggeredBy: req.user?.email || 'super-admin',
+  });
+
   recordAuditEvent({
     req,
     event: 'ADMIN_VAULT_RESTORE',
@@ -1662,6 +1674,12 @@ superAdminRouter.post('/schools/:academyId/promotion/execute', (req: Authenticat
   if (!Array.isArray(db.academic_archives)) db.academic_archives = [];
   if (!Array.isArray(db.badge_awards)) db.badge_awards = [];
 
+  createAdminBackupSnapshot({
+    label: `Before promoting ${fromClass} (${group.academy_name})`,
+    reason: 'pre_promotion',
+    triggeredBy: req.user?.email || 'super-admin',
+  });
+
   try {
     const result = executeAcademicPromotion({
       academyId: group.academy_id,
@@ -1914,6 +1932,137 @@ superAdminRouter.post('/password-updates/mark-seen', (req: AuthenticatedRequest,
     unread_count: db.password_updates.filter((u) => !u.seen_by_admin).length,
   });
 });
+
+// 21. Cloud-Synced Admin Backup Snapshots (Auto + Manual History & 1-Click Restore)
+superAdminRouter.get('/backups', (_req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  const backups = (Array.isArray(db.admin_backups) ? db.admin_backups : []).map((b) => ({
+    id: b.id,
+    label: b.label,
+    reason: b.reason,
+    triggered_by: b.triggered_by,
+    created_at: b.created_at,
+    size_bytes: b.size_bytes,
+    counts: b.counts,
+  }));
+  res.json({
+    total: backups.length,
+    backups,
+  });
+});
+
+superAdminRouter.post('/backups', (req: AuthenticatedRequest, res: Response) => {
+  const rawLabel = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+  const snapshot = createAdminBackupSnapshot({
+    label: rawLabel || `Manual Admin Backup (${new Date().toISOString().slice(0, 10)})`,
+    reason: 'manual',
+    triggeredBy: req.user?.email || 'super-admin',
+  });
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_BACKUP_CREATED',
+    severity: 'info',
+    outcome: 'success',
+    details: { backup_id: snapshot.id, label: snapshot.label, size_bytes: snapshot.size_bytes },
+  });
+  res.status(201).json({
+    success: true,
+    backup: {
+      id: snapshot.id,
+      label: snapshot.label,
+      reason: snapshot.reason,
+      triggered_by: snapshot.triggered_by,
+      created_at: snapshot.created_at,
+      size_bytes: snapshot.size_bytes,
+      counts: snapshot.counts,
+    },
+    message: 'Backup snapshot saved securely.',
+  });
+});
+
+superAdminRouter.get('/backups/:id/download', (req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  const found = (db.admin_backups || []).find((b) => b.id === req.params.id);
+  if (!found) {
+    res.status(404).json({ error: 'Backup snapshot not found.' });
+    return;
+  }
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_BACKUP_DOWNLOADED',
+    severity: 'info',
+    outcome: 'success',
+    details: { backup_id: found.id },
+  });
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="academiq-backup-${found.created_at.slice(0, 10)}-${found.id}.json"`
+  );
+  res.send(JSON.stringify({ schema_version: 1, backup: found }, null, 2));
+});
+
+superAdminRouter.post('/backups/:id/restore', (req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  const target = (db.admin_backups || []).find((b) => b.id === req.params.id);
+  if (!target || !target.data) {
+    res.status(404).json({ error: 'Backup snapshot not found.' });
+    return;
+  }
+
+  // Always save a safety backup of the current live state before restoring!
+  createAdminBackupSnapshot({
+    label: `Safety backup before restoring "${target.label}"`,
+    reason: 'pre_restore',
+    triggeredBy: req.user?.email || 'super-admin',
+  });
+
+  const next = replaceDB(target.data);
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_BACKUP_RESTORED',
+    severity: 'critical',
+    outcome: 'success',
+    details: { restored_backup_id: target.id, label: target.label },
+  });
+
+  res.json({
+    success: true,
+    summary: {
+      users: next.users.length,
+      teachers: next.teachers.length,
+      students: next.students.length,
+      tests: next.tests.length,
+      marks: next.marks.length,
+      attendance: next.attendance.length,
+    },
+    message: `Restored backup "${target.label}" safely (current state was auto-saved first).`,
+  });
+});
+
+superAdminRouter.delete('/backups/:id', (req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  if (!Array.isArray(db.admin_backups)) {
+    res.status(404).json({ error: 'Backup snapshot not found.' });
+    return;
+  }
+  const idx = db.admin_backups.findIndex((b) => b.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Backup snapshot not found.' });
+    return;
+  }
+  const [removed] = db.admin_backups.splice(idx, 1);
+  saveDB();
+  recordAuditEvent({
+    req,
+    event: 'ADMIN_BACKUP_DELETED',
+    severity: 'warn',
+    outcome: 'success',
+    details: { backup_id: removed.id, label: removed.label },
+  });
+  res.json({ success: true, message: 'Backup snapshot removed.' });
+});
+
 
 
 

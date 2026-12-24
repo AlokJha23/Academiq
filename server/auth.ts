@@ -435,12 +435,26 @@ export async function authenticateToken(
   next();
 }
 
-export const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'rina09864@gmail.com')
-  .trim()
-  .toLowerCase();
+const DEFAULT_SUPER_ADMIN_EMAILS = ['alokkumar02012@gmail.com', 'rina09864@gmail.com'];
+
+function resolveSuperAdminEmails(): string[] {
+  const raw = `${process.env.SUPER_ADMIN_EMAILS || ''},${process.env.SUPER_ADMIN_EMAIL || ''}`;
+  const parsed = raw
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return Array.from(new Set([...DEFAULT_SUPER_ADMIN_EMAILS, ...parsed]));
+}
+
+export const SUPER_ADMIN_EMAILS = resolveSuperAdminEmails();
+export const SUPER_ADMIN_EMAIL =
+  (process.env.SUPER_ADMIN_EMAIL || DEFAULT_SUPER_ADMIN_EMAILS[0]).trim().toLowerCase();
 
 export function isSuperAdminEmail(email?: string | null): boolean {
-  return typeof email === 'string' && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+  if (typeof email !== 'string') return false;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  return resolveSuperAdminEmails().includes(normalized);
 }
 
 export function requireSuperAdmin(
@@ -452,15 +466,31 @@ export function requireSuperAdmin(
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
-  if (!isSuperAdminEmail(req.user.email)) {
+  if (req.user.isDemo) {
     recordAuditEvent({
       req,
       event: 'ACCESS_DENIED',
       severity: 'warn',
       outcome: 'blocked',
-      details: { required_role: 'SUPER_ADMIN' },
+      details: { required_role: 'SUPER_ADMIN', reason: 'demo_account' },
     });
-    res.status(403).json({ error: 'Access denied.' });
+    res.status(403).json({ error: 'Demo accounts cannot access the Admin Control Center.' });
+    return;
+  }
+  const db = getDB();
+  const dbUser = db.users.find((u) => u.id === req.user?.userId);
+  const authorized = isSuperAdminEmail(req.user.email) || isSuperAdminEmail(dbUser?.email);
+  if (!authorized) {
+    recordAuditEvent({
+      req,
+      event: 'ACCESS_DENIED',
+      severity: 'warn',
+      outcome: 'blocked',
+      details: { required_role: 'SUPER_ADMIN', actor_email: req.user.email || 'unknown' },
+    });
+    res.status(403).json({
+      error: 'Access denied. Please sign in with the authorized owner account to open the Admin Control Center.',
+    });
     return;
   }
   next();

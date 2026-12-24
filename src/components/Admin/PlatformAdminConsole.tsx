@@ -179,6 +179,9 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
   const [securityRoleFilter, setSecurityRoleFilter] = useState<'all' | 'TEACHER' | 'STUDENT' | 'ADMIN'>('all');
   const [confirmForceLogoutUser, setConfirmForceLogoutUser] = useState<string | null>(null);
   const [forcingLogoutUserId, setForcingLogoutUserId] = useState<string | null>(null);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditSeverityFilter, setAuditSeverityFilter] = useState<'all' | 'critical' | 'warn' | 'info'>('all');
+  const [auditSearch, setAuditSearch] = useState('');
 
   const [passwordUpdates, setPasswordUpdates] = useState<StudentPasswordUpdateLog[]>([]);
   const [unreadPasswordUpdatesCount, setUnreadPasswordUpdatesCount] = useState(0);
@@ -217,7 +220,7 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
       else setRefreshing(true);
       setError(null);
 
-      const [ov, cs, sc, us, hr, secAct, fbRes, pwUpdRes] = await Promise.all([
+      const [ov, cs, sc, us, hr, secAct, fbRes, pwUpdRes, auditRes] = await Promise.all([
         api.superAdmin.getOverview(),
         api.superAdmin.getChatbotSessions(),
         api.superAdmin.getSchools(),
@@ -226,6 +229,7 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
         api.superAdmin.getSecurityActivity().catch(() => ({ user_summaries: [], history: [] })),
         api.superAdmin.getFeedback().catch(() => ({ feedback: [], counts: { total: 0, open: 0, reviewed: 0, resolved: 0 } })),
         api.superAdmin.getPasswordUpdates().catch(() => ({ updates: [], unread_count: 0 })),
+        api.superAdmin.getAuditLogs({ limit: 150 }).catch(() => ({ total: 0, logs: [] })),
       ]);
 
       setOverview(ov);
@@ -242,6 +246,7 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
       setFeedbackCounts(fbRes?.counts || { total: 0, open: 0, reviewed: 0, resolved: 0 });
       setPasswordUpdates(pwUpdRes?.updates || []);
       setUnreadPasswordUpdatesCount(pwUpdRes?.unread_count ?? (pwUpdRes?.updates || []).filter((u: any) => !u.seen_by_admin).length);
+      setAuditLogs(Array.isArray(auditRes?.logs) ? auditRes.logs : []);
     } catch (err: any) {
       setError(err?.message || 'Unable to load control center data.');
     } finally {
@@ -609,7 +614,17 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
   }, [members, memberSearch, memberRoleFilter, memberStatusFilter]);
 
   if (!isAllowed) {
-    return null;
+    return (
+      <div className="max-w-lg mx-auto my-12 p-6 glass-card rounded-3xl text-center space-y-3 border border-rose-200">
+        <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center mx-auto">
+          <ShieldCheck className="w-6 h-6" />
+        </div>
+        <h2 className="text-lg font-extrabold text-slate-900">Admin Access Restricted</h2>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Signed in as <strong className="font-mono">{user?.email || 'unknown'}</strong>. Please sign in with the authorized owner account to access the Admin Control Center.
+        </p>
+      </div>
+    );
   }
 
   if (loading && !overview) {
@@ -2521,6 +2536,104 @@ export const PlatformAdminConsole: React.FC<{ initialSection?: string }> = ({
                         }`}
                       >
                         {entry.revoked ? 'Revoked' : 'Active'}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+
+          {/* Security & Major Events Audit Log */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-rose-600" />
+                  <span>Major Events &amp; Security Audit Log ({auditLogs.length})</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Tracks logins, access denials, lockouts, backups, restores, and token revocations.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  placeholder="Filter event or email..."
+                  className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50"
+                />
+                {(['all', 'critical', 'warn', 'info'] as const).map((sev) => (
+                  <button
+                    key={sev}
+                    type="button"
+                    onClick={() => setAuditSeverityFilter(sev)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase cursor-pointer ${
+                      auditSeverityFilter === sev
+                        ? sev === 'critical'
+                          ? 'bg-rose-600 text-white'
+                          : sev === 'warn'
+                          ? 'bg-amber-500 text-white'
+                          : sev === 'info'
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {sev}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {auditLogs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400">
+                No audit events recorded yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+                {auditLogs
+                  .filter((ev) => {
+                    if (auditSeverityFilter !== 'all' && ev.severity !== auditSeverityFilter) return false;
+                    const q = auditSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (ev.event || '').toLowerCase().includes(q) ||
+                      (ev.actor_email || '').toLowerCase().includes(q) ||
+                      (ev.path || '').toLowerCase().includes(q) ||
+                      (ev.outcome || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              ev.severity === 'critical'
+                                ? 'bg-rose-100 text-rose-800'
+                                : ev.severity === 'warn'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-sky-100 text-sky-800'
+                            }`}
+                          >
+                            {ev.severity}
+                          </span>
+                          <span className="font-mono font-bold text-slate-900">{ev.event}</span>
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                            {ev.outcome}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {ev.actor_email || 'system'} ({ev.actor_role || 'SYSTEM'}) · {ev.path || 'internal'} · IP:{' '}
+                          <span className="font-mono">{ev.ip_address || '—'}</span>
+                        </p>
+                      </div>
+                      <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                        {formatDateTime(ev.created_at)}
                       </span>
                     </div>
                   ))}

@@ -328,11 +328,11 @@ chatbotRouter.post('/message', chatMessageLimiter, async (req: Request, res: Res
 
     const normalizedHistory: SmartChatHistoryTurn[] = Array.isArray(history)
       ? history
-          .slice(-12)
+          .slice(-6)
           .filter((turn) => turn && typeof turn.text === 'string' && turn.text.trim())
           .map((turn) => ({
             role: turn.role === 'assistant' || turn.role === 'model' ? 'assistant' : 'user',
-            text: cleanString(turn.text, 4000),
+            text: cleanString(turn.text, 1200),
           }))
       : [];
 
@@ -355,7 +355,10 @@ chatbotRouter.post('/message', chatMessageLimiter, async (req: Request, res: Res
         });
         mode = 'ai';
       } catch (aiErr: any) {
-        if (aiErr instanceof GeminiAssistantError && aiErr.isOfflineNetwork) {
+        const isRecoverableTimeout =
+          aiErr instanceof GeminiAssistantError &&
+          (aiErr.isOfflineNetwork || aiErr.status === 503 || aiErr.status === 504);
+        if (isRecoverableTimeout) {
           replyText = generateSmartChatbotReply({
             message: cleanMessage,
             history: normalizedHistory,
@@ -364,7 +367,7 @@ chatbotRouter.post('/message', chatMessageLimiter, async (req: Request, res: Res
           mode = 'manual';
         } else {
           const status = aiErr instanceof GeminiAssistantError ? aiErr.status : 502;
-          saveDB();
+          setImmediate(() => saveDB());
           res.status(status).json({
             error: 'Assistant could not respond right now. Please try again.',
             canFallbackManual: true,
@@ -389,13 +392,14 @@ chatbotRouter.post('/message', chatMessageLimiter, async (req: Request, res: Res
       timestamp: replyTimestamp,
     });
     session.last_activity_at = replyTimestamp;
-    saveDB();
 
     res.json({
       reply: replyText,
       timestamp: replyTimestamp,
       mode,
     });
+    // Persist asynchronously after responding so 3MB JSON writes never delay the chat reply
+    setImmediate(() => saveDB());
   } catch {
     res.status(500).json({
       error: 'Unable to process message right now. Please try again.',

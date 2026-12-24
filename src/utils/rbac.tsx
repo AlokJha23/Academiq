@@ -139,18 +139,23 @@ export function hasPermission(rawRole?: string | null, permission?: Permission):
   return permissions.includes(permission);
 }
 
-export const SUPER_ADMIN_EMAIL = 'rina09864@gmail.com';
+export const SUPER_ADMIN_EMAILS = ['alokkumar02012@gmail.com', 'rina09864@gmail.com'];
+export const SUPER_ADMIN_EMAIL = SUPER_ADMIN_EMAILS[0];
 
 export function isSuperAdminEmail(email?: string | null): boolean {
-  return typeof email === 'string' && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+  if (typeof email !== 'string') return false;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  return SUPER_ADMIN_EMAILS.includes(normalized);
 }
 
 export function isSuperAdminUser(
-  user?: { email?: string | null } | null,
+  user?: { email?: string | null; is_demo?: boolean } | null,
   teacher?: { email?: string | null } | null,
   student?: { email?: string | null } | null,
   extraEmail?: string | null
 ): boolean {
+  if (user?.is_demo) return false;
   return (
     isSuperAdminEmail(user?.email) ||
     isSuperAdminEmail(teacher?.email) ||
