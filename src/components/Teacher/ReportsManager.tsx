@@ -70,10 +70,10 @@ export const ReportsManager: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FileText className="w-5 h-5 text-indigo-600" />
-            <span>Academic Performance & Reports</span>
+            <span>Report Cards</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Holistic student progress analytics, attendance metrics, and printable PDF transcripts.
+            View student progress, attendance summary, and print report cards.
           </p>
         </div>
 

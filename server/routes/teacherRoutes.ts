@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router, Response } from 'express';
 import nodemailer from 'nodemailer';
 import { generateSmartQuestionsOffline } from '../../src/utils/smartQuestionGenerator.ts';
@@ -9,9 +10,13 @@ import {
   AuthenticatedRequest,
   hashPassword,
   isSuperAdminEmail,
-  generateSecureTempPassword,
   revokeUserRefreshTokens,
 } from '../auth';
+import {
+  generateSmartStudentId,
+  generateBalancedPassword,
+  normalizeLoginCode,
+} from '../credentialGenerator';
 import { recordAuditEvent, stripStudentSecrets } from '../security';
 import {
   TeacherProfile,
@@ -38,6 +43,7 @@ import {
   GalleryPhoto,
   StudentBadgeAward,
   BadgeCategory,
+  SeatPlan,
 } from '../../src/types';
 import {
   archivePreviousHoldersIfNeeded,
@@ -482,17 +488,19 @@ teacherRouter.post('/students', (req: AuthenticatedRequest, res: Response) => {
   if (!teacher) return;
   const ws = getTeacherWorkspace(teacher);
 
-  // Generate unique Student ID: e.g. STU-2026-00105
-  const year = new Date().getFullYear();
-  const nextNumber = db.students.length + 101;
-  const autoStudentId = `STU-${year}-${String(nextNumber).padStart(5, '0')}`;
+  // Generate smart, readable, collision-free Student ID from school + student name (e.g. DPS-AAR482)
+  const existingIds = new Set(db.students.map((s) => normalizeLoginCode(s.student_id)));
+  const existingEmails = new Set(db.users.map((u) => String(u.email || '').toLowerCase()));
+  const autoStudentId = generateSmartStudentId({
+    studentName: String(name).trim(),
+    schoolName: ws.academyName,
+    academyCode: ws.academyCode,
+    existingIds,
+    existingEmails,
+  });
 
-  // Generate temporary 6-character alphanumeric password
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let tempPassword = '';
-  for (let i = 0; i < 6; i++) {
-    tempPassword += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
+  // Generate unique, easy-to-type yet strong password (e.g. Lotus@4827)
+  const tempPassword = generateBalancedPassword();
 
   const studentEmail =
     email && email.trim() !== ''
@@ -506,8 +514,8 @@ teacherRouter.post('/students', (req: AuthenticatedRequest, res: Response) => {
     return;
   }
 
-  const userId = `user-stu-${Date.now()}`;
-  const studentDocId = `stu-prof-${Date.now()}`;
+  const userId = `user-stu-${crypto.randomUUID()}`;
+  const studentDocId = `stu-prof-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
   const resolvedBatch = (batch_name || batch || '').trim() || undefined;
   const cleanSec = String(section).trim().replace(/^Section\s+/i, '');
@@ -578,12 +586,13 @@ teacherRouter.post('/students', (req: AuthenticatedRequest, res: Response) => {
       student_id: autoStudentId,
       temporary_password: tempPassword,
       name: newStudent.name,
+      student_name: newStudent.name,
       roll_number: newStudent.roll_number,
       class_name: newStudent.class_name,
       section: newStudent.section,
       email: studentEmail,
     },
-    message: 'Student account provisioned successfully.',
+    message: 'Student added successfully.',
   });
 });
 
@@ -682,7 +691,7 @@ teacherRouter.post('/students/:id/reset-password', (req: AuthenticatedRequest, r
     return;
   }
 
-  const tempPassword = generateSecureTempPassword(10);
+  const tempPassword = generateBalancedPassword();
 
   user.password_hash = hashPassword(tempPassword);
   user.must_change_password = true;
@@ -2596,8 +2605,9 @@ teacherRouter.post(
 
     const created: Array<{ student: StudentProfile; credentials: any }> = [];
     const skipped: Array<{ row: number; name?: string; reason: string }> = [];
-    const year = new Date().getFullYear();
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const existingIds = new Set(db.students.map((s) => normalizeLoginCode(s.student_id)));
+    const existingEmails = new Set(db.users.map((u) => String(u.email || '').toLowerCase()));
+    const usedBatchPasswords = new Set<string>();
 
     rows.forEach((rawRow: any, idx: number) => {
       const rowNum = idx + 1;
@@ -2635,14 +2645,19 @@ teacherRouter.post(
         return;
       }
 
-      const nextNumber = db.students.length + 101 + created.length;
-      const autoStudentId = `STU-${year}-${String(nextNumber).padStart(5, '0')}`;
+      const autoStudentId = generateSmartStudentId({
+        studentName: name,
+        schoolName: ws.academyName,
+        academyCode: ws.academyCode,
+        existingIds,
+        existingEmails,
+      });
       const studentEmail =
         rawRow?.email && String(rawRow.email).trim()
           ? String(rawRow.email).trim().toLowerCase()
           : `${autoStudentId.toLowerCase()}@student.academiq.edu`;
 
-      if (db.users.some((u) => u.email.toLowerCase() === studentEmail)) {
+      if (existingEmails.has(studentEmail)) {
         skipped.push({
           row: rowNum,
           name,
@@ -2650,15 +2665,13 @@ teacherRouter.post(
         });
         return;
       }
+      existingEmails.add(studentEmail);
 
-      let tempPassword = '';
-      for (let c = 0; c < 6; c++) {
-        tempPassword += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
+      const tempPassword = generateBalancedPassword(usedBatchPasswords);
 
       const now = new Date().toISOString();
-      const userId = `user-stu-${Date.now()}-${idx}`;
-      const studentDocId = `stu-prof-${Date.now()}-${idx}`;
+      const userId = `user-stu-${crypto.randomUUID()}`;
+      const studentDocId = `stu-prof-${crypto.randomUUID()}`;
       const batchVal = String(rawRow?.batch_name || rawRow?.batch || '').trim() || undefined;
       const phoneVal = String(rawRow?.phone || '').trim();
 
@@ -2708,6 +2721,7 @@ teacherRouter.post(
           student_id: autoStudentId,
           temporary_password: tempPassword,
           name,
+          student_name: name,
           roll_number,
           class_name,
           section,
@@ -4435,6 +4449,139 @@ teacherRouter.get('/promotion/archives', (req: AuthenticatedRequest, res: Respon
     .sort((a, b) => new Date(b.promoted_at).getTime() - new Date(a.promoted_at).getTime());
 
   res.json({ archives });
+});
+
+// ======================== SEAT MAP & SMART BENCH ARRANGER ========================
+
+function sanitizeSeatAssignments(raw: unknown): Record<string, { student_id: string; locked?: boolean }> {
+  const out: Record<string, { student_id: string; locked?: boolean }> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const entries = Object.entries(raw as Record<string, any>).slice(0, 200);
+  for (const [key, val] of entries) {
+    if (!/^\d{1,2}-\d{1,2}-\d{1,2}$/.test(key)) continue;
+    const studentId = typeof val?.student_id === 'string' ? val.student_id.trim() : '';
+    if (!studentId || studentId.length > 100) continue;
+    out[key] = {
+      student_id: studentId,
+      locked: Boolean(val?.locked),
+    };
+  }
+  return out;
+}
+
+teacherRouter.get('/seat-plans', (req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  const teacher = getTeacherProfile(req, res);
+  if (!teacher) return;
+  const ws = getTeacherWorkspace(teacher);
+
+  const plans = (db.seat_plans || [])
+    .filter((p) => p.academy_id === ws.academyId)
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+
+  res.json({ plans });
+});
+
+teacherRouter.post('/seat-plans', (req: AuthenticatedRequest, res: Response) => {
+  const db = getDB();
+  const teacher = getTeacherProfile(req, res);
+  if (!teacher) return;
+  const ws = getTeacherWorkspace(teacher);
+
+  if (!Array.isArray(db.seat_plans)) {
+    db.seat_plans = [];
+  }
+
+  const body = req.body || {};
+  const existingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : '';
+  const title = String(body.title || '').trim().slice(0, 120);
+  const className = String(body.class_name || '').trim().slice(0, 60);
+  const section = String(body.section || 'All Sections').trim().slice(0, 60);
+  const roomName = String(body.room_name || '').trim().slice(0, 60);
+  const mode: 'regular' | 'exam' = body.mode === 'exam' ? 'exam' : 'regular';
+  const rows = Math.max(1, Math.min(10, Math.round(Number(body.rows) || 5)));
+  const cols = Math.max(1, Math.min(6, Math.round(Number(body.cols) || 4)));
+  const rawSeats = Math.round(Number(body.seats_per_bench) || 2);
+  const seatsPerBench: 1 | 2 | 3 = rawSeats === 1 ? 1 : rawSeats === 3 ? 3 : 2;
+  const examAlternateGap = Boolean(body.exam_alternate_gap);
+  const assignments = sanitizeSeatAssignments(body.assignments);
+
+  if (!title || !className) {
+    res.status(400).json({ error: 'Plan title and class are required.' });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const existingIdx = existingId
+    ? db.seat_plans.findIndex((p) => p.id === existingId && p.academy_id === ws.academyId)
+    : -1;
+
+  if (existingIdx !== -1) {
+    const updated: SeatPlan = {
+      ...db.seat_plans[existingIdx],
+      title,
+      room_name: roomName,
+      class_name: className,
+      section,
+      mode,
+      rows,
+      cols,
+      seats_per_bench: seatsPerBench,
+      exam_alternate_gap: examAlternateGap,
+      assignments,
+      updated_at: now,
+    };
+    db.seat_plans[existingIdx] = updated;
+    saveDB();
+    res.json({ plan: updated, updated: true });
+    return;
+  }
+
+  const academyPlansCount = db.seat_plans.filter((p) => p.academy_id === ws.academyId).length;
+  if (academyPlansCount >= 60) {
+    res.status(400).json({ error: 'Maximum 60 saved seat plans reached. Please delete an older plan first.' });
+    return;
+  }
+
+  const newPlan: SeatPlan = {
+    id: `seat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    academy_id: ws.academyId,
+    teacher_id: teacher.id,
+    title,
+    room_name: roomName,
+    class_name: className,
+    section,
+    mode,
+    rows,
+    cols,
+    seats_per_bench: seatsPerBench,
+    exam_alternate_gap: examAlternateGap,
+    assignments,
+    created_at: now,
+    updated_at: now,
+  };
+
+  db.seat_plans.unshift(newPlan);
+  saveDB();
+  res.status(201).json({ plan: newPlan, updated: false });
+});
+
+teacherRouter.delete('/seat-plans/:id', (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const db = getDB();
+  const teacher = getTeacherProfile(req, res);
+  if (!teacher) return;
+  const ws = getTeacherWorkspace(teacher);
+
+  const idx = (db.seat_plans || []).findIndex((p) => p.id === id && p.academy_id === ws.academyId);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Seat plan not found.' });
+    return;
+  }
+
+  db.seat_plans.splice(idx, 1);
+  saveDB();
+  res.json({ success: true });
 });
 
 

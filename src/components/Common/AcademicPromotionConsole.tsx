@@ -390,10 +390,10 @@ export const AcademicPromotionConsole: React.FC<AcademicPromotionConsoleProps> =
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <GraduationCap className="w-6 h-6 text-indigo-700" />
-            <span>Academic Year Promotion &amp; Archives Engine</span>
+            <span>Promote Class (Next Year)</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-            Promote entire classes in one click while safely archiving marks, attendance, CBT scores, and badges per session.
+            Move a whole class to the next grade in 1 click. Old marks, attendance, and test scores stay safely saved.
           </p>
         </div>
 

@@ -19,6 +19,7 @@ import {
   revokeUserRefreshTokens,
   TokenPayload,
 } from '../auth';
+import { normalizeLoginCode } from '../credentialGenerator';
 import {
   checkLoginLockout,
   clearFailedLogins,
@@ -270,9 +271,12 @@ authRouter.post('/teacher/login', loginRateLimiter, (req, res) => {
 
   const db = getDB();
   const lowerId = identifier.toLowerCase();
+  const normId = normalizeLoginCode(identifier);
 
   const teacher = db.teachers.find(
-    (t) => t.teacher_id.toLowerCase() === lowerId || t.email.toLowerCase() === lowerId
+    (t) =>
+      normalizeLoginCode(t.teacher_id) === normId ||
+      t.email.toLowerCase() === lowerId
   );
   const user = teacher ? db.users.find((u) => u.id === teacher.user_id) : undefined;
   const validRole = user && user.role?.toUpperCase() === 'TEACHER';
@@ -665,9 +669,12 @@ authRouter.post('/student/login', loginRateLimiter, (req, res) => {
 
   const db = getDB();
   const lowerId = identifier.toLowerCase();
+  const normId = normalizeLoginCode(identifier);
 
   const student = db.students.find(
-    (s) => s.student_id.toLowerCase() === lowerId || s.email.toLowerCase() === lowerId
+    (s) =>
+      normalizeLoginCode(s.student_id) === normId ||
+      s.email.toLowerCase() === lowerId
   );
   const user = student ? db.users.find((u) => u.id === student.user_id) : undefined;
   const validRole = user && user.role?.toUpperCase() === 'STUDENT';
@@ -809,11 +816,12 @@ authRouter.post('/parent/login', loginRateLimiter, (req, res) => {
 
   const db = getDB();
   const lowerId = cleanId.toLowerCase();
+  const normId = normalizeLoginCode(cleanId);
   const cleanDigits = normalizeDigits(cleanId);
 
   const matchingStudents = db.students.filter((s) => {
     if (s.is_active === false) return false;
-    if (s.student_id.toLowerCase() === lowerId) return true;
+    if (normalizeLoginCode(s.student_id) === normId) return true;
     if (s.email && s.email.toLowerCase() === lowerId) return true;
     if (s.parent_email && s.parent_email.toLowerCase() === lowerId) return true;
     if (cleanDigits.length >= 7) {

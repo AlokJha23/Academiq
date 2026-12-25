@@ -1955,6 +1955,84 @@ export const api = {
         return OfflineStorageEngine.getAdminArchives();
       }
     },
+
+    async getSeatPlans(): Promise<{ plans: any[] }> {
+      const storageKey = 'academiq_seat_plans_cache_v1';
+      try {
+        const res = await apiFetch(`${API_BASE}/teacher/seat-plans`, {
+          headers: getHeaders(),
+        });
+        const data = await handleResponse<{ plans: any[] }>(res);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(data.plans || []));
+        } catch {
+          // ignore storage quota
+        }
+        return data;
+      } catch (err) {
+        if (!shouldUseOfflineFallback(err)) throw err;
+        try {
+          const cached = JSON.parse(localStorage.getItem(storageKey) || '[]');
+          return { plans: Array.isArray(cached) ? cached : [] };
+        } catch {
+          return { plans: [] };
+        }
+      }
+    },
+
+    async saveSeatPlan(payload: any): Promise<{ plan: any; updated?: boolean }> {
+      const storageKey = 'academiq_seat_plans_cache_v1';
+      try {
+        const res = await apiFetch(`${API_BASE}/teacher/seat-plans`, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify(payload),
+        });
+        return await handleResponse<{ plan: any; updated?: boolean }>(res);
+      } catch (err) {
+        if (!shouldUseOfflineFallback(err)) throw err;
+        const now = new Date().toISOString();
+        let list: any[] = [];
+        try {
+          list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+          if (!Array.isArray(list)) list = [];
+        } catch {
+          list = [];
+        }
+        const id = payload.id || `seat-local-${Date.now()}`;
+        const saved = { ...payload, id, created_at: payload.created_at || now, updated_at: now };
+        const idx = list.findIndex((p) => p.id === id);
+        if (idx !== -1) list[idx] = saved;
+        else list.unshift(saved);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(list));
+        } catch {
+          // ignore
+        }
+        return { plan: saved, updated: idx !== -1 };
+      }
+    },
+
+    async deleteSeatPlan(id: string): Promise<{ success: boolean }> {
+      const storageKey = 'academiq_seat_plans_cache_v1';
+      try {
+        const res = await apiFetch(`${API_BASE}/teacher/seat-plans/${id}`, {
+          method: 'DELETE',
+          headers: getHeaders(),
+        });
+        return await handleResponse<{ success: boolean }>(res);
+      } catch (err) {
+        if (!shouldUseOfflineFallback(err)) throw err;
+        try {
+          const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+          const next = Array.isArray(list) ? list.filter((p) => p.id !== id) : [];
+          localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return { success: true };
+      }
+    },
   },
 
   // Student Endpoints

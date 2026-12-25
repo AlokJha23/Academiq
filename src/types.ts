@@ -958,3 +958,28 @@ export interface StudentPasswordUpdateLog {
   updated_at: string;
 }
 
+export type SeatPlanMode = 'regular' | 'exam';
+
+export interface SeatSlot {
+  key: string; // `${row}-${col}-${seatIdx}`
+  student_id?: string | null;
+  locked?: boolean;
+}
+
+export interface SeatPlan {
+  id: string;
+  academy_id: string;
+  teacher_id: string;
+  title: string;
+  room_name?: string;
+  class_name: string;
+  section: string;
+  mode: SeatPlanMode;
+  rows: number;
+  cols: number;
+  seats_per_bench: 1 | 2 | 3;
+  exam_alternate_gap?: boolean;
+  assignments: Record<string, { student_id: string; locked?: boolean }>;
+  created_at: string;
+  updated_at: string;
+}

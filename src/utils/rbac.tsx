@@ -72,6 +72,7 @@ export const TEACHER_ALLOWED_VIEWS: readonly string[] = [
   'dashboard',
   'students',
   'classes',
+  'seat-map',
   'promotion',
   'attendance',
   'notes',

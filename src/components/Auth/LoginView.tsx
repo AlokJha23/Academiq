@@ -87,7 +87,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
   };
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState<'TEACHER' | 'STUDENT' | 'PARENT' | null>(null);
-  const [resetMode, setResetMode] = useState(false);
 
   // Faculty Security Passcode Gate state
   const [facultyPasscode, setFacultyPasscode] = useState('');
@@ -155,6 +154,44 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
   const [cityState, setCityState] = useState('');
   const [aboutSchool, setAboutSchool] = useState('');
   const [showExtraSchoolDetails, setShowExtraSchoolDetails] = useState(false);
+  const [signupStep, setSignupStep] = useState<1 | 2>(1);
+
+  const validateSignupStep1 = (): boolean => {
+    clearAllErrors();
+    if (!isPasscodeUnlocked || !facultyPasscode.trim()) {
+      setError('Security Verification Required: Please enter and verify the Faculty Authorization Passcode.');
+      return false;
+    }
+    if (schoolRegType === 'new_school' && teacherInstitution.trim().length < 2) {
+      setError('Please enter a valid School / Institution Name (at least 2 characters).');
+      return false;
+    }
+    if (schoolRegType === 'join_school' && !schoolCodeInput.trim()) {
+      setError('Please enter the School Join Code provided by your Principal.');
+      return false;
+    }
+    if (teacherName.trim().length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return false;
+    }
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(teacherId.trim())) {
+      setError('Teacher ID must be 3–40 characters using only letters, numbers, dots, underscores, or hyphens.');
+      return false;
+    }
+    if (!isValidEmail(teacherEmail)) {
+      setError('Please enter a valid email address.');
+      return false;
+    }
+    if (teacherPassword.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return false;
+    }
+    if (teacherPassword !== teacherConfirmPassword) {
+      setError('Passwords do not match.');
+      return false;
+    }
+    return true;
+  };
 
   const handleSchoolLogoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -369,72 +406,56 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
           >
             <span>{language === 'hi' ? 'हिं → EN' : 'EN → हिं'}</span>
           </button>
-
-          <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-slate-800 glass-pill px-3.5 py-1.5 rounded-full">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <span>{language === 'hi' ? 'सुरक्षित स्कूल पोर्टल' : 'Role-Based Secure Portal'}</span>
-          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-12 gap-8 items-center page-transition-enter">
-        {/* Left Column: Platform Features Overview */}
-        <div className="lg:col-span-6 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-pill text-indigo-800 text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Academic Management &amp; Learning Portal</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            Academic Excellence, <br />
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 grid lg:grid-cols-12 gap-8 items-center page-transition-enter">
+        {/* Left Column: Lightweight Intro (pushed below form on mobile) */}
+        <div className="order-2 lg:order-1 lg:col-span-5 space-y-5">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">
+            Your entire school,{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 via-rose-600 to-emerald-700">
-              Seamlessly Synchronized.
+              simple &amp; fast.
             </span>
           </h1>
 
-          <p className="text-slate-700 text-sm sm:text-base leading-relaxed max-w-lg font-medium">
-            A comprehensive institutional platform designed for educators to organize classes, manage student rosters, publish study materials, record attendance, and evaluate examinations.
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed max-w-md">
+            {language === 'hi'
+              ? 'उपस्थिति, नोट्स, टेस्ट, रिजल्ट और पैरेंट अपडेट — सब एक ही आसान जगह पर।'
+              : 'Attendance, study notes, tests, report cards, and parent updates in one clean place.'}
           </p>
 
-          {/* Key Platform Modules */}
-          <div className="grid grid-cols-2 gap-3.5 pt-2">
-            <div style={{ '--stagger-i': 0 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
-              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-300/45 flex items-center justify-center mb-2.5">
-                <BookOpen className="w-4.5 h-4.5 text-indigo-700" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">Study Notes Library</h3>
-              <p className="text-[11px] text-slate-600 mt-0.5">Organized by subject, chapter &amp; topic</p>
-            </div>
-
-            <div style={{ '--stagger-i': 1 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-300/45 flex items-center justify-center mb-2.5">
-                <CalendarCheck className="w-4.5 h-4.5 text-emerald-700" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">Daily Attendance</h3>
-              <p className="text-[11px] text-slate-600 mt-0.5">Quick roll call &amp; monthly reports</p>
-            </div>
-
-            <div style={{ '--stagger-i': 2 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-300/45 flex items-center justify-center mb-2.5">
-                <ClipboardList className="w-4.5 h-4.5 text-amber-700" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">Assignments &amp; Quizzes</h3>
-              <p className="text-[11px] text-slate-600 mt-0.5">Timed tests with automated grading</p>
-            </div>
-
-            <div style={{ '--stagger-i': 3 } as React.CSSProperties} className="p-4 rounded-2xl glass-card glass-card-hover transition-all stagger-item">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-300/45 flex items-center justify-center mb-2.5">
-                <Award className="w-4.5 h-4.5 text-rose-700" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">Marks &amp; Report Cards</h3>
-              <p className="text-[11px] text-slate-600 mt-0.5">Academic tracking with PDF exports</p>
-            </div>
-          </div>
+          <ul className="space-y-2.5 text-sm text-slate-800 pt-1">
+            <li className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                {language === 'hi'
+                  ? '1 क्लिक में उपस्थिति, नोट्स और होमवर्क'
+                  : 'Quick attendance, notes & homework sharing'}
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>
+                {language === 'hi'
+                  ? 'ऑनलाइन टेस्ट, रिजल्ट कार्ड और सीट मैप'
+                  : 'Online tests, PDF report cards & seat map'}
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                {language === 'hi'
+                  ? 'कम इंटरनेट या ऑफ़लाइन में भी काम करता है'
+                  : 'Works offline in English & Hindi'}
+              </span>
+            </li>
+          </ul>
         </div>
 
-        {/* Right Column: Real Multi-Layer Liquid Glass Authentication Card */}
-        <div className="lg:col-span-6">
+        {/* Right Column: Login Card (shown first on mobile) */}
+        <div className="order-1 lg:order-2 lg:col-span-7">
           <div className="glass-modal text-slate-900 rounded-3xl overflow-hidden anim-modal-enter">
             {/* Role / Auth Navigation Tabs */}
             <div className="bg-white/30 backdrop-blur-md p-1.5 border-b border-white/70 text-xs font-semibold text-center space-y-1">
@@ -575,27 +596,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                          Password
-                        </label>
-                        <button
-                          id="teacher-forgot-password-toggle"
-                          type="button"
-                          onClick={() => {
-                            setResetMode((v) => !v);
-                            setError('');
-                          }}
-                          className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                        >
-                          {resetMode ? 'Back to Password Login' : 'Forgot Password?'}
-                        </button>
-                      </div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                        Password
+                      </label>
                       <div className="relative">
                         <input
                           id="teacher-login-password"
                           type="password"
-                          required={!resetMode}
+                          required
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Enter password"
@@ -603,20 +611,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                         />
                         <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
                       </div>
-                    </div>
-
-                    {resetMode && (
-                      <div className="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl space-y-1.5 text-xs text-indigo-900">
-                        <div className="font-semibold">Local Password Recovery</div>
-                        <p className="text-indigo-800 leading-relaxed">
-                          This platform runs in permanent API-free mode without external email links. Please ask your Platform Administrator or School Principal to issue a new temporary password from the Admin / Staff console, then sign in and set your new password.
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="p-2.5 bg-indigo-50/70 rounded-lg border border-indigo-100 flex items-start gap-2 text-[11px] text-indigo-800">
-                      <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                      <span><strong>Multi-Tenant Data Isolation:</strong> Every educator account receives a distinct, isolated workspace.</span>
                     </div>
 
                     <button
@@ -652,7 +646,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                         required
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="Enter Student ID (e.g. STU-2026-00001)"
+                        placeholder="e.g. DPS-AAR482 or email"
                         className="w-full pl-3 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
                       />
                       <BookOpen className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
@@ -696,9 +690,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
               {tab === 'parent_login' && (
                 <form id="parent-login-form" noValidate onSubmit={handleLogin} className="space-y-4">
                   <div className="mb-2">
-                    <h2 className="text-xl font-bold text-slate-900">Parent / Guardian Portal</h2>
+                    <h2 className="text-xl font-bold text-slate-900">Parent Portal</h2>
                     <p className="text-slate-500 text-xs mt-0.5">
-                      Sign in with your child&apos;s Student ID, your registered phone number, or email alongside your ward&apos;s portal password.
+                      Sign in with your child&apos;s Student ID, your phone number, or email and password.
                     </p>
                   </div>
 
@@ -713,7 +707,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                         required
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="e.g. STU-2026-00001 or +919876543210"
+                        placeholder="e.g. DPS-AAR482 or 9876543210"
                         className="w-full pl-3 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
                       />
                       <HeartHandshake className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
@@ -852,6 +846,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                       onClick={() => {
                         setIsPasscodeUnlocked(false);
                         setFacultyPasscode('');
+                        setSignupStep(1);
                       }}
                       className="text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
                     >
@@ -859,48 +854,58 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                     </button>
                   </div>
 
-                  <div className="mb-2">
-                    <h2 className="text-xl font-bold text-slate-900">Create Educator Account</h2>
-                    <p className="text-slate-500 text-xs mt-0.5">
-                      Fill in your institutional credentials to register your educator account.
-                    </p>
+                  {/* Step Indicator */}
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <div>
+                      <h2 className="text-xl font-bold text-slate-900">
+                        {signupStep === 1 ? 'Create Educator Account' : 'Optional School Details'}
+                      </h2>
+                      <p className="text-slate-500 text-xs mt-0.5">
+                        {signupStep === 1
+                          ? 'Step 1 of 2 · Just the essentials to get started.'
+                          : 'Step 2 of 2 · You can also update these later in School Profile.'}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono font-semibold text-indigo-700 shrink-0">
+                      {signupStep} / 2
+                    </span>
                   </div>
 
                   <form id="teacher-signup-form" noValidate onSubmit={handleTeacherSignup} className="space-y-3.5">
-                    {/* School Registration Type Selector */}
-                    <div className="p-1 bg-slate-100 rounded-xl border border-slate-200 grid grid-cols-2 text-xs font-semibold">
-                      <button
-                        type="button"
-                        onClick={() => setSchoolRegType('new_school')}
-                        className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          schoolRegType === 'new_school'
-                            ? 'bg-white text-indigo-700 shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <Building className="w-3.5 h-3.5" />
-                        <span>Register New School</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSchoolRegType('join_school')}
-                        className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          schoolRegType === 'join_school'
-                            ? 'bg-white text-indigo-700 shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>Join School Faculty</span>
-                      </button>
-                    </div>
+                    {signupStep === 1 ? (
+                      <>
+                        {/* School Registration Type Selector */}
+                        <div className="p-1 bg-slate-100 rounded-xl border border-slate-200 grid grid-cols-2 text-xs font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => setSchoolRegType('new_school')}
+                            className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              schoolRegType === 'new_school'
+                                ? 'bg-white text-indigo-700 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            <Building className="w-3.5 h-3.5" />
+                            <span>New School</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSchoolRegType('join_school')}
+                            className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              schoolRegType === 'join_school'
+                                ? 'bg-white text-indigo-700 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Join School</span>
+                          </button>
+                        </div>
 
-                    {schoolRegType === 'new_school' ? (
-                      <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-100 space-y-2.5">
-                        <div className="grid sm:grid-cols-3 gap-2.5">
-                          <div className="sm:col-span-2">
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
-                              School / Institution Name *
+                        {schoolRegType === 'new_school' ? (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              School / Coaching Name *
                             </label>
                             <input
                               id="teacher-signup-institution"
@@ -908,407 +913,356 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                               required
                               value={teacherInstitution}
                               onChange={(e) => setTeacherInstitution(e.target.value)}
-                              placeholder="e.g. Delhi Public School, R.K. Puram"
-                              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                              placeholder="e.g. Saraswati Public School"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-sm"
                             />
                           </div>
-
+                        ) : (
                           <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
-                              Board / Affiliation
-                            </label>
-                            <select
-                              value={schoolBoard}
-                              onChange={(e) => setSchoolBoard(e.target.value)}
-                              className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs font-medium"
-                            >
-                              <option value="CBSE">CBSE Board</option>
-                              <option value="ICSE">ICSE / ISC</option>
-                              <option value="State Board">State Board</option>
-                              <option value="IB">IB World</option>
-                              <option value="Cambridge">Cambridge IGCSE</option>
-                              <option value="Coaching Institute">Coaching Institute</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="grid sm:grid-cols-3 gap-2.5">
-                          <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
-                              Institute Type
-                            </label>
-                            <select
-                              id="teacher-signup-institute-type"
-                              value={instituteType}
-                              onChange={(e) => setInstituteType(e.target.value)}
-                              className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs font-medium"
-                            >
-                              <option value="School">School</option>
-                              <option value="Tuition / Coaching Center">Tuition / Coaching Center</option>
-                              <option value="Junior College">Junior College</option>
-                              <option value="Academy">Academy</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
-                              Principal Name
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              School Join Code *
                             </label>
                             <input
-                              id="teacher-signup-principal-name"
+                              id="teacher-signup-school-code"
                               type="text"
-                              value={principalName}
-                              onChange={(e) => setPrincipalName(e.target.value)}
-                              placeholder="e.g. Dr. R.K. Sharma"
-                              className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs font-medium"
+                              required
+                              value={schoolCodeInput}
+                              onChange={(e) => setSchoolCodeInput(e.target.value.toUpperCase())}
+                              placeholder="e.g. SCH-4921"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-sm font-mono uppercase"
+                            />
+                          </div>
+                        )}
+
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+                            <input
+                              id="teacher-signup-name"
+                              type="text"
+                              required
+                              value={teacherName}
+                              onChange={(e) => setTeacherName(e.target.value)}
+                              placeholder="e.g. Rahul Sharma"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
                             />
                           </div>
 
                           <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
-                              Vice Principal Name
-                            </label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">Teacher ID *</label>
                             <input
-                              id="teacher-signup-vice-principal-name"
+                              id="teacher-signup-id"
                               type="text"
-                              value={vicePrincipalName}
-                              onChange={(e) => setVicePrincipalName(e.target.value)}
-                              placeholder="e.g. Prof. Meenakshi"
-                              className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs font-medium"
+                              required
+                              value={teacherId}
+                              onChange={(e) => setTeacherId(e.target.value)}
+                              placeholder="e.g. teacher002"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
                             />
                           </div>
                         </div>
 
-                        {/* School Logo Photo Upload (Any Image Format) */}
-                        <div className="p-2.5 bg-white rounded-lg border border-indigo-200/80 flex items-center gap-3">
-                          {academyLogo ? (
-                            <img
-                              src={academyLogo}
-                              alt="School Logo Preview"
-                              referrerPolicy="no-referrer"
-                              className="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0 shadow-2xs"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-dashed border-indigo-300 flex items-center justify-center text-indigo-500 shrink-0">
-                              <ImageIcon className="w-5 h-5" />
-                            </div>
-                          )}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address *</label>
+                          <input
+                            id="teacher-signup-email"
+                            type="email"
+                            required
+                            value={teacherEmail}
+                            onChange={(e) => setTeacherEmail(e.target.value)}
+                            placeholder="teacher@school.edu"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
+                          />
+                        </div>
 
-                          <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-slate-800">
-                              School Logo Photo (Any Format)
-                            </div>
-                            <p className="text-[10px] text-slate-500 leading-snug">
-                              Upload PNG, JPG, SVG, WebP, GIF, BMP, etc. Shown in the top corner for Teachers, Students &amp; Admins.
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                              <label className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors">
-                                <Upload className="w-3 h-3" />
-                                <span>
-                                  {logoUploading
-                                    ? 'Processing...'
-                                    : academyLogo
-                                    ? 'Change Logo'
-                                    : 'Upload School Logo'}
-                                </span>
-                                <input
-                                  id="teacher-signup-school-logo"
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={handleSchoolLogoSelect}
-                                  className="hidden"
-                                />
-                              </label>
-                              {academyLogo && (
-                                <button
-                                  type="button"
-                                  onClick={() => setAcademyLogo('')}
-                                  className="px-2 py-1 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                  <span>Remove</span>
-                                </button>
-                              )}
-                            </div>
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">Password *</label>
+                            <input
+                              id="teacher-signup-password"
+                              type="password"
+                              required
+                              value={teacherPassword}
+                              onChange={(e) => setTeacherPassword(e.target.value)}
+                              placeholder="Min 6 characters"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">Confirm Password *</label>
+                            <input
+                              id="teacher-signup-confirm-password"
+                              type="password"
+                              required
+                              value={teacherConfirmPassword}
+                              onChange={(e) => setTeacherConfirmPassword(e.target.value)}
+                              placeholder="Re-enter password"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
+                            />
                           </div>
                         </div>
 
-                        {/* Expandable Additional School / Tuition Profile Details */}
-                        <div className="border-t border-indigo-200/60 pt-2">
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <button
+                            id="teacher-signup-submit"
+                            type="submit"
+                            disabled={loading}
+                            className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {loading ? 'Creating...' : 'Create Account'}
+                          </button>
                           <button
                             type="button"
-                            onClick={() => setShowExtraSchoolDetails((v) => !v)}
-                            className="w-full flex items-center justify-between text-xs font-semibold text-indigo-700 hover:text-indigo-900 py-1 cursor-pointer"
+                            onClick={() => {
+                              if (validateSignupStep1()) {
+                                setSignupStep(2);
+                              }
+                            }}
+                            className="py-2.5 px-4 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer"
                           >
-                            <span>Add Timings, Contact &amp; Campus Address</span>
-                            <ChevronDown
-                              className={`w-4 h-4 transition-transform duration-300 ${
-                                showExtraSchoolDetails ? 'rotate-180' : ''
-                              }`}
-                            />
+                            + Add School Details
                           </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {schoolRegType === 'new_school' && (
+                          <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-100 space-y-2.5">
+                            <div className="grid sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Board</label>
+                                <select
+                                  value={schoolBoard}
+                                  onChange={(e) => setSchoolBoard(e.target.value)}
+                                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                >
+                                  <option value="CBSE">CBSE Board</option>
+                                  <option value="ICSE">ICSE / ISC</option>
+                                  <option value="State Board">State Board</option>
+                                  <option value="IB">IB World</option>
+                                  <option value="Cambridge">Cambridge IGCSE</option>
+                                  <option value="Coaching Institute">Coaching Institute</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Institute Type</label>
+                                <select
+                                  id="teacher-signup-institute-type"
+                                  value={instituteType}
+                                  onChange={(e) => setInstituteType(e.target.value)}
+                                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                >
+                                  <option value="School">School</option>
+                                  <option value="Tuition / Coaching Center">Tuition / Coaching Center</option>
+                                  <option value="Junior College">Junior College</option>
+                                  <option value="Academy">Academy</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Principal Name</label>
+                                <input
+                                  id="teacher-signup-principal-name"
+                                  type="text"
+                                  value={principalName}
+                                  onChange={(e) => setPrincipalName(e.target.value)}
+                                  placeholder="Optional"
+                                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Vice Principal</label>
+                                <input
+                                  id="teacher-signup-vice-principal-name"
+                                  type="text"
+                                  value={vicePrincipalName}
+                                  onChange={(e) => setVicePrincipalName(e.target.value)}
+                                  placeholder="Optional"
+                                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                />
+                              </div>
+                            </div>
 
-                          <div className="glass-accordion" data-expanded={showExtraSchoolDetails}>
-                            <div className="glass-accordion-inner">
-                              <div className="mt-2 space-y-2.5 pt-2 border-t border-indigo-100">
-                                <div className="grid sm:grid-cols-2 gap-2.5">
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Motto / Tagline
-                                    </label>
+                            {/* School Logo Upload */}
+                            <div className="p-2.5 bg-white rounded-lg border border-indigo-200/80 flex items-center gap-3">
+                              {academyLogo ? (
+                                <img
+                                  src={academyLogo}
+                                  alt="School Logo Preview"
+                                  referrerPolicy="no-referrer"
+                                  className="w-11 h-11 rounded-xl object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-dashed border-indigo-300 flex items-center justify-center text-indigo-500 shrink-0">
+                                  <ImageIcon className="w-5 h-5" />
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs font-semibold text-slate-800">School Logo (Optional)</div>
+                                <div className="flex flex-wrap items-center gap-2 mt-1">
+                                  <label className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1">
+                                    <Upload className="w-3 h-3" />
+                                    <span>{logoUploading ? 'Uploading...' : academyLogo ? 'Change' : 'Upload Logo'}</span>
+                                    <input
+                                      id="teacher-signup-school-logo"
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={handleSchoolLogoSelect}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                  {academyLogo && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setAcademyLogo('')}
+                                      className="px-2 py-1 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      <span>Remove</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="border-t border-indigo-200/60 pt-2">
+                              <button
+                                type="button"
+                                onClick={() => setShowExtraSchoolDetails((v) => !v)}
+                                className="w-full flex items-center justify-between text-xs font-semibold text-indigo-700 hover:text-indigo-900 py-1 cursor-pointer"
+                              >
+                                <span>More Details (Address, Timings, Website)</span>
+                                <ChevronDown
+                                  className={`w-4 h-4 transition-transform duration-300 ${
+                                    showExtraSchoolDetails ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </button>
+                              <div className="glass-accordion" data-expanded={showExtraSchoolDetails}>
+                                <div className="glass-accordion-inner">
+                                  <div className="mt-2 grid sm:grid-cols-2 gap-2.5 pt-2 border-t border-indigo-100">
                                     <input
                                       type="text"
                                       value={schoolTagline}
                                       onChange={(e) => setSchoolTagline(e.target.value)}
-                                      placeholder="e.g. Knowledge & Excellence"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Tagline / Motto"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Campus / Batch Timings
-                                    </label>
                                     <input
                                       type="text"
                                       value={schoolTimings}
                                       onChange={(e) => setSchoolTimings(e.target.value)}
-                                      placeholder="e.g. 8:00 AM – 2:30 PM"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Timings (e.g. 8 AM – 2 PM)"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Official Phone
-                                    </label>
                                     <input
                                       type="tel"
                                       value={schoolContactPhone}
                                       onChange={(e) => setSchoolContactPhone(e.target.value)}
-                                      placeholder="+91 98765 43210"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Official Phone"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Official Email
-                                    </label>
                                     <input
                                       type="email"
                                       value={schoolContactEmail}
                                       onChange={(e) => setSchoolContactEmail(e.target.value)}
-                                      placeholder="office@school.edu"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Official Email"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Affiliation / Registration No.
-                                    </label>
                                     <input
                                       type="text"
                                       value={affiliationNumber}
                                       onChange={(e) => setAffiliationNumber(e.target.value)}
-                                      placeholder="e.g. CBSE-2730194"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Affiliation No."
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Established Year
-                                    </label>
                                     <input
                                       type="text"
                                       value={establishedYear}
                                       onChange={(e) => setEstablishedYear(e.target.value)}
-                                      placeholder="e.g. 2005"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Established Year (e.g. 2005)"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Website
-                                    </label>
                                     <input
                                       type="text"
                                       value={schoolWebsite}
                                       onChange={(e) => setSchoolWebsite(e.target.value)}
-                                      placeholder="https://yourschool.edu"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="Website URL"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
-                                  </div>
-                                  <div>
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      City &amp; State
-                                    </label>
                                     <input
                                       type="text"
                                       value={cityState}
                                       onChange={(e) => setCityState(e.target.value)}
-                                      placeholder="e.g. Lucknow, UP"
-                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
+                                      placeholder="City & State"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={campusAddress}
+                                      onChange={(e) => setCampusAddress(e.target.value)}
+                                      placeholder="Campus Address"
+                                      className="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                                    />
+                                    <textarea
+                                      rows={2}
+                                      value={aboutSchool}
+                                      onChange={(e) => setAboutSchool(e.target.value)}
+                                      placeholder="Brief about institution..."
+                                      className="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                                     />
                                   </div>
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    Campus Street Address
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={campusAddress}
-                                    onChange={(e) => setCampusAddress(e.target.value)}
-                                    placeholder="e.g. Plot 14, Sector 8"
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                    About Institution
-                                  </label>
-                                  <textarea
-                                    rows={2}
-                                    value={aboutSchool}
-                                    onChange={(e) => setAboutSchool(e.target.value)}
-                                    placeholder="Brief summary of courses, facilities, or classes..."
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-xs"
-                                  />
                                 </div>
                               </div>
                             </div>
                           </div>
+                        )}
+
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+                            <input
+                              id="teacher-signup-phone"
+                              type="tel"
+                              value={teacherPhone}
+                              onChange={(e) => setTeacherPhone(e.target.value)}
+                              placeholder="Optional"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">Primary Subject</label>
+                            <input
+                              id="teacher-signup-subject"
+                              type="text"
+                              value={teacherSubject}
+                              onChange={(e) => setTeacherSubject(e.target.value)}
+                              placeholder="e.g. All Subjects"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
+                            />
+                          </div>
                         </div>
 
-                        <p className="text-[11px] text-indigo-900 flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          <span>Creates an independent, 100% data-isolated campus portal with auto-provisioned classes.</span>
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-100 space-y-2">
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          School Join Code *
-                        </label>
-                        <input
-                          id="teacher-signup-school-code"
-                          type="text"
-                          required
-                          value={schoolCodeInput}
-                          onChange={(e) => setSchoolCodeInput(e.target.value.toUpperCase())}
-                          placeholder="Enter School Code (e.g. SCH-4921 or DPS-1234)"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 text-sm font-mono uppercase"
-                        />
-                        <p className="text-[11px] text-slate-600">
-                          Ask your school Principal for the School Join Code to automatically link into your school's faculty portal.
-                        </p>
-                      </div>
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setSignupStep(1)}
+                            className="py-2.5 px-4 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg font-semibold text-xs transition-colors cursor-pointer"
+                          >
+                            ← Back
+                          </button>
+                          <button
+                            id="teacher-signup-submit"
+                            type="submit"
+                            disabled={loading}
+                            className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {loading ? 'Creating...' : 'Complete Registration'}
+                          </button>
+                        </div>
+                      </>
                     )}
-
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Principal / Faculty Name *</label>
-                        <input
-                          id="teacher-signup-name"
-                          type="text"
-                          required
-                          value={teacherName}
-                          onChange={(e) => setTeacherName(e.target.value)}
-                          placeholder="e.g. Dr. John Doe"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Desired Teacher ID *</label>
-                        <input
-                          id="teacher-signup-id"
-                          type="text"
-                          required
-                          value={teacherId}
-                          onChange={(e) => setTeacherId(e.target.value)}
-                          placeholder="e.g. teacher002"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address *</label>
-                        <input
-                          id="teacher-signup-email"
-                          type="email"
-                          required
-                          value={teacherEmail}
-                          onChange={(e) => setTeacherEmail(e.target.value)}
-                          placeholder="teacher@school.edu"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
-                        <input
-                          id="teacher-signup-phone"
-                          type="tel"
-                          value={teacherPhone}
-                          onChange={(e) => setTeacherPhone(e.target.value)}
-                          placeholder="+91 (555) 000-0000"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Primary Subject
-                      </label>
-                      <input
-                        id="teacher-signup-subject"
-                        type="text"
-                        value={teacherSubject}
-                        onChange={(e) => setTeacherSubject(e.target.value)}
-                        placeholder="e.g. All Subjects (or specific subject)"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                      />
-                    </div>
-
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-                      <input
-                        id="teacher-signup-password"
-                        type="password"
-                        required
-                        value={teacherPassword}
-                        onChange={(e) => setTeacherPassword(e.target.value)}
-                        placeholder="Min 6 characters"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Confirm Password</label>
-                      <input
-                        id="teacher-signup-confirm-password"
-                        type="password"
-                        required
-                        value={teacherConfirmPassword}
-                        onChange={(e) => setTeacherConfirmPassword(e.target.value)}
-                        placeholder="Re-enter password"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    id="teacher-signup-submit"
-                    type="submit"
-                    disabled={loading}
-                    className="w-full mt-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-sm shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {loading ? 'Creating Account...' : 'Complete Teacher Registration'}
-                  </button>
-                </form>
+                  </form>
                 </div>
               )}
 
@@ -1319,25 +1273,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                     <ShieldCheck className="w-8 h-8" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">Student Account Issuance</h2>
+                    <h2 className="text-xl font-bold text-slate-900">Get Your Student Login</h2>
                     <p className="text-slate-600 text-xs mt-2 max-w-md mx-auto leading-relaxed">
-                      To preserve institutional academic security, student accounts are issued and managed directly by teachers. Contact your instructor to receive your <strong>Student ID</strong> and password.
+                      Teachers create student accounts directly. Ask your teacher for your <strong>Student ID</strong> and password.
                     </p>
                   </div>
 
                   <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-left text-slate-700 space-y-2">
-                    <p className="font-semibold text-slate-900">Steps to sign in:</p>
+                    <p className="font-semibold text-slate-900">How to start:</p>
                     <div className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
-                      <span>Ask your teacher to add your name to their classroom student roster.</span>
+                      <span>Ask your teacher to add your name to the class.</span>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
-                      <span>Receive your system-generated Student ID (e.g. <code>STU-2026-00001</code>) and temporary password.</span>
+                      <span>Get your unique Student ID (like <code>DPS-AAR482</code>) and first-time password.</span>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center justify-center shrink-0">3</span>
-                      <span>Switch to <strong>Student Login</strong> and sign in to access your notes, assignments, tests, and marks.</span>
+                      <span>Go to <strong>Student Login</strong> to see notes, homework, tests, and marks.</span>
                     </div>
                   </div>
 
@@ -1352,47 +1306,39 @@ export const LoginView: React.FC<LoginViewProps> = ({ initialRole, onOpenPrivacy
                 </div>
               )}
 
-              {/* One-Click Interactive Live Demo Launch Strip */}
-              <div className="mt-6 pt-5 border-t border-white/75 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
-                    <Play className="w-3.5 h-3.5 text-indigo-600 fill-indigo-600" />
-                    Explore Interactive Live Demo
-                  </span>
-                  <span className="text-[11px] font-medium text-slate-600">
-                    Instant 1-click access · No registration required
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* Compact One-Line Live Demo Buttons */}
+              <div className="mt-5 pt-4 border-t border-white/70 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 shrink-0">
+                  <Play className="w-3 h-3 text-indigo-600 fill-indigo-600" />
+                  Try Demo:
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     id="btn-demo-teacher"
                     type="button"
                     disabled={demoLoading !== null}
                     onClick={() => handleDemoLogin('TEACHER')}
-                    className="py-2.5 px-3 rounded-xl glass-jewel-indigo text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-all"
+                    className="px-3 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors"
                   >
-                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>{demoLoading === 'TEACHER' ? 'Opening...' : 'Demo Teacher'}</span>
+                    {demoLoading === 'TEACHER' ? 'Opening...' : 'Teacher'}
                   </button>
                   <button
                     id="btn-demo-student"
                     type="button"
                     disabled={demoLoading !== null}
                     onClick={() => handleDemoLogin('STUDENT')}
-                    className="py-2.5 px-3 rounded-xl glass-jewel-emerald text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-all"
+                    className="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors"
                   >
-                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                    <span>{demoLoading === 'STUDENT' ? 'Opening...' : 'Demo Student'}</span>
+                    {demoLoading === 'STUDENT' ? 'Opening...' : 'Student'}
                   </button>
                   <button
                     id="btn-demo-parent"
                     type="button"
                     disabled={demoLoading !== null}
                     onClick={() => handleDemoLogin('PARENT')}
-                    className="py-2.5 px-3 rounded-xl glass-pill text-slate-900 hover:bg-white/85 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-all"
+                    className="px-3 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors"
                   >
-                    <HeartHandshake className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span>{demoLoading === 'PARENT' ? 'Opening...' : 'Demo Parent'}</span>
+                    {demoLoading === 'PARENT' ? 'Opening...' : 'Parent'}
                   </button>
                 </div>
               </div>

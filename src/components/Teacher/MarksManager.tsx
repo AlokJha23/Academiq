@@ -132,10 +132,10 @@ export const MarksManager: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Award className="w-5 h-5 text-emerald-600" />
-            <span>Academic Marks & Results Center</span>
+            <span>Marks & Results</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Record term examination scores, compute automatic grades & percentage, and generate transcripts.
+            Enter exam marks — grades and percentages calculate automatically.
           </p>
         </div>
 

@@ -251,9 +251,21 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
     }
   };
 
-  const handleCopyCredentials = (creds: any) => {
-    const text = `🎓 *Academiq Student Portal Credentials*\n\nStudent: ${creds.student_name}\nStudent ID: ${creds.student_id}\nTemporary Password: ${creds.temporary_password}\nLogin at: ${window.location.origin}\n\n*Note:* Please change your password upon first login.`;
-    navigator.clipboard.writeText(text);
+  const handleCopyCredentials = async (creds: any) => {
+    const stuName = creds?.student_name || creds?.name || 'Student';
+    const text = `🎓 *Academiq Student Login*\n\nStudent: ${stuName}\nStudent ID: ${creds?.student_id}\nFirst-Time Password: ${creds?.temporary_password}\nLogin at: ${window.location.origin}\n\n*Note:* Change this password after your first login.`;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -265,10 +277,10 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Users className="w-5 h-5 text-indigo-600" />
-            <span>Student Management & Roster</span>
+            <span>Students</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Manage teacher-controlled student accounts, generate login credentials, and view performance.
+            Add students, share login IDs & passwords, and track progress.
           </p>
         </div>
 
@@ -792,11 +804,11 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
               </div>
               <h3 className="text-lg font-bold">
                 {credPresence.value.mode === 'created'
-                  ? 'Student Account Created!'
-                  : 'Temporary Password Reset!'}
+                  ? 'Student Added!'
+                  : 'New Password Ready!'}
               </h3>
               <p className="text-emerald-100 text-xs mt-1">
-                Provide these credentials to the student or parent.
+                Share this Student ID and password with the student or parent.
               </p>
             </div>
 
@@ -807,13 +819,13 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
                     Student Name
                   </span>
                   <span className="text-sm font-bold text-slate-900">
-                    {credPresence.value.creds?.student_name}
+                    {credPresence.value.creds?.student_name || credPresence.value.creds?.name}
                   </span>
                 </div>
 
                 <div className="border-t border-slate-200 pt-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Assigned Student ID
+                    Student ID
                   </span>
                   <span className="font-mono text-sm font-bold text-indigo-700">
                     {credPresence.value.creds?.student_id}
@@ -822,7 +834,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
 
                 <div className="border-t border-slate-200 pt-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Temporary Password
+                    First-Time Password
                   </span>
                   <span className="font-mono text-sm font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded inline-block">
                     {credPresence.value.creds?.temporary_password}
@@ -831,7 +843,7 @@ export const StudentManagement: React.FC<StudentManagementProps> = ({ initialDet
               </div>
 
               <div className="text-[11px] text-slate-500 leading-relaxed">
-                ℹ️ The student will be prompted to replace this temporary password with their permanent password when signing in for the first time.
+                ℹ️ On first login, the student can set their own password.
               </div>
 
               <div className="flex gap-2">

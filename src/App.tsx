@@ -73,6 +73,9 @@ const StudentManagement = lazy(() =>
 const ClassManagement = lazy(() =>
   import('./components/Teacher/ClassManagement').then((m) => ({ default: m.ClassManagement }))
 );
+const SeatMapManager = lazy(() =>
+  import('./components/Teacher/SeatMap/SeatMapManager').then((m) => ({ default: m.SeatMapManager }))
+);
 const AttendanceTracker = lazy(() =>
   import('./components/Teacher/AttendanceTracker').then((m) => ({ default: m.AttendanceTracker }))
 );
@@ -612,6 +615,7 @@ const AppContent: React.FC = () => {
                   <StudentManagement initialDetailStudentId={initialDetailId} />
                 )}
                 {currentView === 'classes' && <ClassManagement onNavigate={handleNavigate} />}
+                {currentView === 'seat-map' && <SeatMapManager />}
                 {currentView === 'promotion' && <AcademicPromotionConsole mode="teacher" />}
                 {currentView === 'attendance' && <AttendanceTracker />}
                 {currentView === 'notes' && (

@@ -45,6 +45,7 @@ import {
   LoginActivityEntry,
   UserFeedbackItem,
   StudentPasswordUpdateLog,
+  SeatPlan,
 } from '../src/types';
 import { SchoolFeatureKey } from '../src/utils/featureFlags';
 
@@ -143,6 +144,7 @@ interface DatabaseSchema {
   refresh_tokens: RefreshTokenRecord[];
   audit_logs: SecurityAuditEntry[];
   admin_backups: AdminBackupSnapshot[];
+  seat_plans: SeatPlan[];
   system_secrets?: {
     faculty_passcode_hash?: string;
   };
@@ -192,6 +194,7 @@ let db: DatabaseSchema = {
   refresh_tokens: [],
   audit_logs: [],
   admin_backups: [],
+  seat_plans: [],
 };
 
 // Purge any legacy plaintext passwords from students, password_updates, and notifications
@@ -324,6 +327,7 @@ function hydrateSchema(parsed: any): DatabaseSchema {
     refresh_tokens: Array.isArray(parsed?.refresh_tokens) ? parsed.refresh_tokens : [],
     audit_logs: Array.isArray(parsed?.audit_logs) ? parsed.audit_logs : [],
     admin_backups: Array.isArray(parsed?.admin_backups) ? parsed.admin_backups.slice(0, 12) : [],
+    seat_plans: Array.isArray(parsed?.seat_plans) ? parsed.seat_plans : [],
     system_secrets:
       parsed?.system_secrets && typeof parsed.system_secrets === 'object'
         ? { faculty_passcode_hash: parsed.system_secrets.faculty_passcode_hash }

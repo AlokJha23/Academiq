@@ -282,10 +282,10 @@ export const TestManager: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Award className="w-5 h-5 text-indigo-600" />
-            <span>CBT Online Mock Test & Assessment Manager</span>
+            <span>Online Tests</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Conduct JEE/NEET/Board standard computer based mock tests with section timers, negative marking, and diagram questions.
+            Create timed MCQ or board-style tests with optional negative marking and diagrams.
           </p>
         </div>
 

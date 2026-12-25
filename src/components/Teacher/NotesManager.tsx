@@ -229,10 +229,10 @@ export const NotesManager: React.FC<NotesManagerProps> = ({ initialDetailMateria
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-indigo-600" />
-            <span>Study Notes & Rich Media Repository</span>
+            <span>Study Notes</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Upload PDFs, handwritten notes, ray diagrams, formula cheat sheets, and videos for students.
+            Share PDFs, handwritten notes, diagrams, and videos with your class.
           </p>
         </div>
 

@@ -118,9 +118,9 @@ export const BulkCsvImportModal: React.FC<BulkCsvImportModalProps> = ({ open = t
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-emerald-300" />
             <div>
-              <h3 className="text-base font-bold">Bulk CSV Student Import</h3>
+              <h3 className="text-base font-bold">Add Students from Excel / CSV</h3>
               <p className="text-xs text-indigo-200 mt-0.5">
-                Import up to 200 students at once with auto-generated Student IDs & temporary passwords.
+                Upload up to 200 students at once. Each student gets a unique ID (school + name) and their own password.
               </p>
             </div>
           </div>

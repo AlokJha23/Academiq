@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export type AnimationStage = 'enter' | 'exit';
@@ -16,13 +16,13 @@ export function useAnimatedPresence(
 
   useEffect(() => {
     if (open) {
-      setMounted(true);
-      setStage('enter');
+      setMounted((prev) => (prev ? prev : true));
+      setStage((prev) => (prev === 'enter' ? prev : 'enter'));
       return;
     }
 
     if (!mounted) return;
-    setStage('exit');
+    setStage((prev) => (prev === 'exit' ? prev : 'exit'));
     const timer = window.setTimeout(() => {
       setMounted(false);
     }, exitDurationMs);
@@ -35,24 +35,24 @@ export function useAnimatedPresence(
 /**
  * Preserves the last truthy value during exit animation so modal children
  * displaying item fields (e.g. selectedStudent) render cleanly while fading out.
+ * Uses a ref instead of state+effect so inline object literals never trigger
+ * infinite re-render loops.
  */
 export function useAnimatedPresenceValue<T>(
   value: T | null | undefined,
   exitDurationMs = 200
 ): { mounted: boolean; stage: AnimationStage; value: T | null } {
-  const [cachedValue, setCachedValue] = useState<T | null>(value ?? null);
+  const cachedRef = useRef<T | null>(value ?? null);
   const isOpen = Boolean(value);
   const { mounted, stage } = useAnimatedPresence(isOpen, exitDurationMs);
 
-  useEffect(() => {
-    if (value) {
-      setCachedValue(value);
-    } else if (!mounted) {
-      setCachedValue(null);
-    }
-  }, [value, mounted]);
+  if (value) {
+    cachedRef.current = value;
+  } else if (!mounted) {
+    cachedRef.current = null;
+  }
 
-  return { mounted, stage, value: value || cachedValue };
+  return { mounted, stage, value: value || cachedRef.current };
 }
 
 interface AnimatedOverlayProps {

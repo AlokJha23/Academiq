@@ -12,6 +12,7 @@ import {
   RefreshTokenRecord,
   sha256TokenHash,
 } from './security.ts';
+import { generateBalancedPassword } from './credentialGenerator.ts';
 
 // Keep JWT signing key strictly in process environment (fallback to ephemeral random 32-byte key in dev/preview)
 const rawEnvJwtSecret = (process.env.JWT_SECRET || '').trim();
@@ -104,23 +105,8 @@ export function verifyPassword(plainText: string, hash: string): boolean {
   }
 }
 
-export function generateSecureTempPassword(length = 10): string {
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const lower = 'abcdefghijkmnpqrstuvwxyz';
-  const digits = '23456789';
-  const symbols = '@#$%';
-  const all = upper + lower + digits + symbols;
-  const pick = (pool: string) => pool[crypto.randomInt(0, pool.length)];
-  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
-  while (chars.length < Math.max(8, length)) {
-    chars.push(pick(all));
-  }
-  // Fisher-Yates shuffle using CSPRNG
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = crypto.randomInt(0, i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-  return chars.join('');
+export function generateSecureTempPassword(_length = 10): string {
+  return generateBalancedPassword();
 }
 
 // ─── Refresh Token Rotation & Revocation Store ──────────────────────────────

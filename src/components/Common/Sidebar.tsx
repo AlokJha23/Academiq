@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminUser } from '../../utils/rbac';
 import {
   LayoutDashboard,
+  LayoutGrid,
   Users,
   Layers,
   CalendarCheck,
@@ -29,6 +30,7 @@ import {
   Compass,
   MessageSquarePlus,
   Shield,
+  ChevronDown,
 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 import { useAnimatedPresence } from './AnimatedModal';
@@ -51,6 +53,15 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+interface NavGroup {
+  id: string;
+  label: string;
+  items: NavItem[];
+  defaultOpen?: boolean;
+}
+
+const SIDEBAR_GROUPS_STORAGE_KEY = 'academiq_sidebar_groups_v1';
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   activeView,
@@ -64,6 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user, teacher, student, role, hasFeature } = useAuth();
   const { t, language } = usePreferences();
+  const isHi = language === 'hi';
   const current = currentView || activeView || 'dashboard';
   const backdropAnim = useAnimatedPresence(isOpen, 200);
 
@@ -88,65 +100,212 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canUseLeavePtm = hasFeature('leave_ptm');
   const canUseParentReport = hasFeature('parent_weekly_report');
 
-  const teacherNavItems: NavItem[] = [
-    { id: 'dashboard', label: t('menu.overview'), icon: LayoutDashboard },
-    { id: 'students', label: t('menu.students'), icon: Users },
-    { id: 'classes', label: t('menu.classes'), icon: Layers },
-    { id: 'promotion', label: t('menu.promotion'), icon: GraduationCap },
-    { id: 'attendance', label: t('menu.attendance'), icon: CalendarCheck },
-    { id: 'notes', label: t('menu.materials'), icon: BookOpen },
-    { id: 'doubts', label: t('menu.doubts'), icon: MessageSquare },
-    { id: 'community', label: t('menu.community'), icon: MessagesSquare },
-    { id: 'gallery', label: t('menu.gallery'), icon: Camera },
-    { id: 'leaderboard', label: t('menu.leaderboard'), icon: Trophy },
-    { id: 'assignments', label: t('menu.assignments'), icon: FileCheck2 },
-    { id: 'tests', label: t('menu.tests'), icon: HelpCircle },
-    { id: 'marks', label: t('menu.marks'), icon: Award },
-    { id: 'announcements', label: t('menu.announcements'), icon: Megaphone },
-    ...(canUseLeavePtm ? [{ id: 'leave-ptm', label: t('menu.leavePtm'), icon: CalendarClock }] : []),
-    ...(canUseParentReport
-      ? [{ id: 'parent-report', label: t('menu.parentReports'), icon: FileSpreadsheet }]
-      : []),
-    { id: 'reports', label: t('menu.reports'), icon: FileText },
-    { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
-    { id: 'staff', label: t('menu.academy'), icon: Building2 },
-    { id: 'profile', label: t('menu.profile'), icon: Settings },
-  ];
+  const navGroups: NavGroup[] = useMemo(() => {
+    if (isTeacher) {
+      return [
+        {
+          id: 'teacher-daily',
+          label: isHi ? 'रोज़ के काम' : 'Daily Work',
+          defaultOpen: true,
+          items: [
+            { id: 'dashboard', label: t('menu.overview'), icon: LayoutDashboard },
+            { id: 'attendance', label: t('menu.attendance'), icon: CalendarCheck },
+            { id: 'students', label: t('menu.students'), icon: Users },
+            { id: 'classes', label: t('menu.classes'), icon: Layers },
+            { id: 'seat-map', label: t('menu.seatMap'), icon: LayoutGrid },
+          ],
+        },
+        {
+          id: 'teacher-teaching',
+          label: isHi ? 'पढ़ाई और टेस्ट' : 'Teaching',
+          defaultOpen: true,
+          items: [
+            { id: 'notes', label: t('menu.materials'), icon: BookOpen },
+            { id: 'assignments', label: t('menu.assignments'), icon: FileCheck2 },
+            { id: 'tests', label: t('menu.tests'), icon: HelpCircle },
+            { id: 'marks', label: t('menu.marks'), icon: Award },
+            { id: 'doubts', label: t('menu.doubts'), icon: MessageSquare },
+          ],
+        },
+        {
+          id: 'teacher-life',
+          label: isHi ? 'स्कूल गतिविधियाँ' : 'School Life',
+          defaultOpen: false,
+          items: [
+            { id: 'announcements', label: t('menu.announcements'), icon: Megaphone },
+            { id: 'community', label: t('menu.community'), icon: MessagesSquare },
+            { id: 'gallery', label: t('menu.gallery'), icon: Camera },
+            { id: 'leaderboard', label: t('menu.leaderboard'), icon: Trophy },
+            ...(canUseLeavePtm
+              ? [{ id: 'leave-ptm', label: t('menu.leavePtm'), icon: CalendarClock }]
+              : []),
+          ],
+        },
+        {
+          id: 'teacher-more',
+          label: isHi ? 'रिपोर्ट व सेटिंग्स' : 'More & Settings',
+          defaultOpen: false,
+          items: [
+            { id: 'reports', label: t('menu.reports'), icon: FileText },
+            ...(canUseParentReport
+              ? [{ id: 'parent-report', label: t('menu.parentReports'), icon: FileSpreadsheet }]
+              : []),
+            { id: 'promotion', label: t('menu.promotion'), icon: GraduationCap },
+            { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
+            { id: 'staff', label: t('menu.academy'), icon: Building2 },
+            { id: 'profile', label: t('menu.profile'), icon: Settings },
+          ],
+        },
+      ];
+    }
 
-  const studentNavItems: NavItem[] = [
-    { id: 'dashboard', label: t('menu.overview'), icon: LayoutDashboard },
-    { id: 'study-planner', label: t('menu.studyPlanner'), icon: Timer },
-    { id: 'notes', label: t('menu.materials'), icon: BookOpen },
-    { id: 'doubts', label: t('menu.doubts'), icon: MessageSquare },
-    { id: 'community', label: t('menu.community'), icon: MessagesSquare },
-    { id: 'gallery', label: t('menu.gallery'), icon: Camera },
-    { id: 'leaderboard', label: t('menu.leaderboard'), icon: Trophy },
-    { id: 'classmates', label: t('menu.classmates'), icon: Users },
-    { id: 'tests', label: t('menu.tests'), icon: HelpCircle },
-    { id: 'assignments', label: t('menu.assignments'), icon: FileCheck2 },
-    { id: 'attendance', label: t('menu.attendance'), icon: CalendarCheck },
-    { id: 'marks', label: t('menu.marks'), icon: Award },
-    { id: 'announcements', label: t('menu.announcements'), icon: Megaphone },
-    ...(canUseLeavePtm ? [{ id: 'leave-ptm', label: t('menu.leavePtm'), icon: CalendarClock }] : []),
-    ...(canUseParentReport
-      ? [{ id: 'parent-report', label: t('menu.parentReports'), icon: FileSpreadsheet }]
-      : []),
-    { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
-    { id: 'profile', label: t('menu.profile'), icon: User },
-  ];
+    if (isParent) {
+      return [
+        {
+          id: 'parent-main',
+          label: isHi ? 'अभिभावक पोर्टल' : 'Parent Portal',
+          defaultOpen: true,
+          items: [
+            { id: 'dashboard', label: isHi ? 'बच्चे की प्रगति' : 'Child Progress', icon: LayoutDashboard },
+            { id: 'parent-report', label: isHi ? 'साप्ताहिक रिपोर्ट' : 'Weekly Report & PDF', icon: FileSpreadsheet },
+            { id: 'leave-ptm', label: isHi ? 'छुट्टी व PTM' : 'Leave & PTM', icon: CalendarClock },
+            { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
+          ],
+        },
+      ];
+    }
 
-  const parentNavItems: NavItem[] = [
-    { id: 'dashboard', label: language === 'hi' ? 'बच्चे की प्रगति' : 'Child Progress', icon: LayoutDashboard },
-    { id: 'parent-report', label: language === 'hi' ? 'साप्ताहिक रिपोर्ट' : 'Weekly Report & PDF', icon: FileSpreadsheet },
-    { id: 'leave-ptm', label: language === 'hi' ? 'छुट्टी व PTM' : 'Leave & PTM', icon: CalendarClock },
-    { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
-  ];
+    return [
+      {
+        id: 'student-learning',
+        label: isHi ? 'मेरी पढ़ाई' : 'My Learning',
+        defaultOpen: true,
+        items: [
+          { id: 'dashboard', label: t('menu.overview'), icon: LayoutDashboard },
+          { id: 'study-planner', label: t('menu.studyPlanner'), icon: Timer },
+          { id: 'notes', label: t('menu.materials'), icon: BookOpen },
+          { id: 'assignments', label: t('menu.assignments'), icon: FileCheck2 },
+          { id: 'tests', label: t('menu.tests'), icon: HelpCircle },
+          { id: 'doubts', label: t('menu.doubts'), icon: MessageSquare },
+        ],
+      },
+      {
+        id: 'student-progress',
+        label: isHi ? 'प्रगति और क्लास' : 'Progress & Class',
+        defaultOpen: true,
+        items: [
+          { id: 'attendance', label: t('menu.attendance'), icon: CalendarCheck },
+          { id: 'marks', label: t('menu.marks'), icon: Award },
+          { id: 'announcements', label: t('menu.announcements'), icon: Megaphone },
+          { id: 'community', label: t('menu.community'), icon: MessagesSquare },
+          { id: 'gallery', label: t('menu.gallery'), icon: Camera },
+          { id: 'leaderboard', label: t('menu.leaderboard'), icon: Trophy },
+          { id: 'classmates', label: t('menu.classmates'), icon: Users },
+        ],
+      },
+      {
+        id: 'student-more',
+        label: isHi ? 'अन्य व प्रोफाइल' : 'More & Profile',
+        defaultOpen: false,
+        items: [
+          ...(canUseLeavePtm
+            ? [{ id: 'leave-ptm', label: t('menu.leavePtm'), icon: CalendarClock }]
+            : []),
+          ...(canUseParentReport
+            ? [{ id: 'parent-report', label: t('menu.parentReports'), icon: FileSpreadsheet }]
+            : []),
+          { id: 'school-profile', label: t('menu.schoolProfile'), icon: Landmark },
+          { id: 'profile', label: t('menu.profile'), icon: User },
+        ],
+      },
+    ];
+  }, [isTeacher, isParent, isHi, t, canUseLeavePtm, canUseParentReport]);
+
+  // Persist user's group open/close preferences
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_GROUPS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {};
+  });
+
+  // Always auto-open the group containing the currently active page
+  useEffect(() => {
+    const activeGroup = navGroups.find((g) => g.items.some((item) => item.id === current));
+    if (!activeGroup) return;
+    setOpenGroups((prev) => {
+      if (prev[activeGroup.id] === true) return prev;
+      return { ...prev, [activeGroup.id]: true };
+    });
+  }, [current, navGroups]);
+
+  const isGroupOpen = (group: NavGroup) => {
+    if (isParent) return true;
+    if (group.items.some((item) => item.id === current)) return true;
+    if (typeof openGroups[group.id] === 'boolean') return openGroups[group.id];
+    return Boolean(group.defaultOpen);
+  };
+
+  const toggleGroup = (group: NavGroup) => {
+    const currentlyOpen = isGroupOpen(group);
+    setOpenGroups((prev) => {
+      const next = { ...prev, [group.id]: !currentlyOpen };
+      try {
+        localStorage.setItem(SIDEBAR_GROUPS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const isSuperAdmin = isSuperAdminUser(user, teacher, student);
-  const baseNavItems = isTeacher ? teacherNavItems : isParent ? parentNavItems : studentNavItems;
-  const navItems: NavItem[] = isSuperAdmin
-    ? [{ id: 'platform-admin', label: t('menu.admin'), icon: ShieldCheck }, ...baseNavItems]
-    : baseNavItems;
+
+  const renderNavButton = (item: NavItem, idx: number) => {
+    const Icon = item.icon;
+    const isActive = current === item.id;
+    const isAdminItem = item.id === 'platform-admin';
+
+    return (
+      <button
+        key={item.id}
+        id={`sidebar-nav-${item.id}`}
+        type="button"
+        style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
+        onClick={() => handleSelect(item.id)}
+        className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-all group cursor-pointer ${
+          isOpen ? 'stagger-item' : ''
+        } ${
+          isActive
+            ? isAdminItem
+              ? 'glass-jewel-emerald text-white font-semibold'
+              : isTeacher
+              ? 'glass-jewel-indigo text-white font-semibold'
+              : 'glass-jewel-emerald text-white font-semibold'
+            : isAdminItem
+            ? 'bg-emerald-500/12 text-emerald-900 border border-emerald-300/60 hover:bg-emerald-500/20 hover:translate-x-0.5'
+            : 'text-slate-700 hover:text-slate-950 hover:bg-white/55 hover:translate-x-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] active:bg-white/70'
+        }`}
+      >
+        <Icon
+          className={`w-4 h-4 shrink-0 ${
+            isActive
+              ? 'text-white'
+              : isAdminItem
+              ? 'text-emerald-700'
+              : 'text-slate-500 group-hover:text-slate-900'
+          }`}
+        />
+        <span className="truncate">{item.label}</span>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -209,49 +368,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        {/* Middle: Navigation Items */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-1 scrollbar-thin">
-          <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            {isTeacher ? 'Faculty Workspace' : isParent ? 'Parent / Guardian Portal' : 'Student Portal'}
-          </div>
+        {/* Middle: Grouped Collapsible Navigation */}
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-3 scrollbar-thin">
+          {isSuperAdmin && (
+            <div>
+              {renderNavButton(
+                { id: 'platform-admin', label: t('menu.admin'), icon: ShieldCheck },
+                0
+              )}
+            </div>
+          )}
 
-          {navItems.map((item, idx) => {
-            const Icon = item.icon;
-            const isActive = current === item.id;
-            const isAdminItem = item.id === 'platform-admin';
-
+          {navGroups.map((group, groupIdx) => {
+            const expanded = isGroupOpen(group);
             return (
-              <button
-                key={item.id}
-                id={`sidebar-nav-${item.id}`}
-                type="button"
-                style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
-                onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group cursor-pointer ${
-                  isOpen ? 'stagger-item' : ''
-                } ${
-                  isActive
-                    ? isAdminItem
-                      ? 'glass-jewel-emerald text-white font-semibold'
-                      : isTeacher
-                      ? 'glass-jewel-indigo text-white font-semibold'
-                      : 'glass-jewel-emerald text-white font-semibold'
-                    : isAdminItem
-                    ? 'bg-emerald-500/12 text-emerald-900 border border-emerald-300/60 hover:bg-emerald-500/20 hover:translate-x-1'
-                    : 'text-slate-700 hover:text-slate-950 hover:bg-white/55 hover:translate-x-1 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] active:bg-white/70'
-                }`}
+              <div
+                key={group.id}
+                className={groupIdx > 0 ? 'pt-2 border-t border-white/55' : ''}
               >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive
-                      ? 'text-white'
-                      : isAdminItem
-                      ? 'text-emerald-700'
-                      : 'text-slate-500 group-hover:text-slate-900'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </button>
+                {!isParent ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group)}
+                    aria-expanded={expanded}
+                    className="w-full flex items-center justify-between px-2.5 pb-1.5 text-[11px] font-bold tracking-wide text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                  >
+                    <span className="truncate">{group.label}</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-200 ${
+                        expanded ? 'rotate-0' : '-rotate-90'
+                      }`}
+                    />
+                  </button>
+                ) : (
+                  <div className="px-2.5 pb-1.5 text-[11px] font-bold tracking-wide text-slate-600">
+                    {group.label}
+                  </div>
+                )}
+
+                {expanded && (
+                  <div className="space-y-0.5">
+                    {group.items.map((item, idx) => renderNavButton(item, idx))}
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
@@ -269,7 +429,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg glass-pill hover:bg-white/75 text-[10px] font-semibold text-slate-800 cursor-pointer"
               >
                 <Compass className="w-3 h-3 text-amber-600" />
-                <span>{language === 'hi' ? 'टूर' : 'Tour'}</span>
+                <span>{isHi ? 'टूर' : 'Tour'}</span>
               </button>
             )}
             {onOpenFeedback && (
@@ -282,7 +442,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg glass-pill hover:bg-white/75 text-[10px] font-semibold text-slate-800 cursor-pointer"
               >
                 <MessageSquarePlus className="w-3 h-3 text-emerald-600" />
-                <span>{language === 'hi' ? 'फीडबैक' : 'Feedback'}</span>
+                <span>{isHi ? 'फीडबैक' : 'Feedback'}</span>
               </button>
             )}
             {onOpenLegalHelp && (
@@ -295,7 +455,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg glass-pill hover:bg-white/75 text-[10px] font-semibold text-slate-800 cursor-pointer"
               >
                 <Shield className="w-3 h-3 text-indigo-700" />
-                <span>{language === 'hi' ? 'प्राइवेसी/सहायता' : 'Legal & FAQ'}</span>
+                <span>{isHi ? 'प्राइवेसी/सहायता' : 'Legal & FAQ'}</span>
               </button>
             )}
           </div>

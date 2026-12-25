@@ -110,10 +110,10 @@ export const AttendanceTracker: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <CalendarCheck className="w-5 h-5 text-emerald-600" />
-            <span>Daily Attendance Tracker</span>
+            <span>Attendance</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Record student roll call, manage leaves, and review daily attendance ratios.
+            Mark who is present, absent, or on leave today.
           </p>
         </div>
 

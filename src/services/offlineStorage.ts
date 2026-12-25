@@ -1,4 +1,9 @@
 import {
+  generateOfflineSmartStudentId,
+  generateOfflineBalancedPassword,
+  normalizeLoginCode,
+} from '../utils/credentialHelpers';
+import {
   User,
   TeacherProfile,
   StudentProfile,
@@ -537,7 +542,7 @@ export const OfflineStorageEngine = {
     // Check teacher
     const teacher = db.teachers.find(
       (t) =>
-        t.teacher_id.toLowerCase() === idClean ||
+        normalizeLoginCode(t.teacher_id) === normalizeLoginCode(idClean) ||
         t.email.toLowerCase() === idClean
     );
 
@@ -594,7 +599,7 @@ export const OfflineStorageEngine = {
     // Check student
     const student = db.students.find(
       (s) =>
-        s.student_id.toLowerCase() === idClean ||
+        normalizeLoginCode(s.student_id) === normalizeLoginCode(idClean) ||
         s.email.toLowerCase() === idClean ||
         (s.phone && s.phone.toLowerCase() === idClean)
     );
@@ -1061,10 +1066,18 @@ export const OfflineStorageEngine = {
     const db = getStorageDB();
     const me = this.getMe();
     const now = new Date().toISOString();
-    const userId = `usr-stu-${Date.now()}`;
-    const studentProfId = `stu-${Date.now()}`;
-    const studentIdCode = payload.student_id || `STU-2026-${String(db.students.length + 101).padStart(5, '0')}`;
-    const tempPassword = payload.password || `Pass@${Math.floor(1000 + Math.random() * 9000)}`;
+    const userId = `usr-stu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const studentProfId = `stu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const existingIds = new Set(db.students.map((s) => normalizeLoginCode(s.student_id)));
+    const studentIdCode =
+      payload.student_id ||
+      generateOfflineSmartStudentId(
+        String(payload.name || '').trim(),
+        me?.teacher?.academy_name || me?.teacher?.institution || 'Academiq Campus',
+        me?.teacher?.academy_code || '',
+        existingIds
+      );
+    const tempPassword = payload.password || generateOfflineBalancedPassword();
 
     const newUser: User = {
       id: userId,
@@ -1118,9 +1131,10 @@ export const OfflineStorageEngine = {
       credentials: {
         student_id: studentIdCode,
         name: newStudent.name,
+        student_name: newStudent.name,
         temporary_password: tempPassword,
       },
-      message: 'Student enrolled successfully',
+      message: 'Student added successfully',
     };
   },
 
@@ -1146,7 +1160,7 @@ export const OfflineStorageEngine = {
     if (!student) throw new Error('Student not found');
 
     const user = db.users.find((u) => u.id === student.user_id);
-    const tempPassword = `Reset@${Math.floor(1000 + Math.random() * 9000)}`;
+    const tempPassword = generateOfflineBalancedPassword();
 
     student.student_updated_password = undefined;
     student.password_updated_at = undefined;
@@ -2587,8 +2601,8 @@ export const OfflineStorageEngine = {
     const db = getStorageDB();
     const me = this.getMe();
     const teacher = me?.teacher;
-    const year = new Date().getFullYear();
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const existingIds = new Set(db.students.map((s) => normalizeLoginCode(s.student_id)));
+    const usedPwds = new Set<string>();
     const created: Array<{ student: StudentProfile; credentials: any }> = [];
     const skipped: Array<{ row: number; name?: string; reason: string }> = [];
 
@@ -2617,8 +2631,12 @@ export const OfflineStorageEngine = {
         return;
       }
 
-      const nextNumber = db.students.length + 101 + created.length;
-      const autoStudentId = `STU-${year}-${String(nextNumber).padStart(5, '0')}`;
+      const autoStudentId = generateOfflineSmartStudentId(
+        name,
+        teacher?.academy_name || teacher?.institution || 'Academiq Campus',
+        teacher?.academy_code || '',
+        existingIds
+      );
       const studentEmail =
         rawRow?.email && String(rawRow.email).trim()
           ? String(rawRow.email).trim().toLowerCase()
@@ -2629,10 +2647,7 @@ export const OfflineStorageEngine = {
         return;
       }
 
-      let tempPassword = '';
-      for (let c = 0; c < 6; c++) {
-        tempPassword += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
+      const tempPassword = generateOfflineBalancedPassword(usedPwds);
 
       const now = new Date().toISOString();
       const userId = `usr-stu-${Date.now()}-${idx}`;
@@ -2684,6 +2699,7 @@ export const OfflineStorageEngine = {
           student_id: autoStudentId,
           temporary_password: tempPassword,
           name,
+          student_name: name,
           roll_number,
           class_name,
           section,

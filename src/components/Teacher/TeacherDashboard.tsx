@@ -116,7 +116,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
               )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {teacher?.academy_name || teacher?.institution || 'School Administrative Center'}
+              {teacher?.academy_name || teacher?.institution || 'School Dashboard'}
             </h1>
             <p className="text-indigo-100/90 text-xs sm:text-sm mt-1.5 leading-relaxed">
               {t('dash.welcomeBack')}, {teacher?.name || 'Faculty'}. {t('dash.teacherSummary')}
@@ -150,14 +150,14 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-white">
-                  Admin Control Center
+                  Admin Panel
                 </h2>
                 <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-bold text-emerald-200 uppercase">
                   Owner Only
                 </span>
               </div>
               <p className="text-xs text-emerald-100/85 mt-0.5">
-                Inspect registered schools, teachers, students, active/deactive controls, and chatbot conversations.
+                View schools, teachers, students, active/inactive status, and chat logs.
               </p>
             </div>
           </div>
@@ -169,7 +169,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             className="px-4 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Open Admin Control Center</span>
+            <span>Open Admin Panel</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -249,13 +249,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
           <div className="min-w-0">
             <h2 className="text-sm font-extrabold text-slate-900">
               {language === 'hi'
-                ? 'वार्षिक कक्षा प्रमोशन और आर्काइव इंजन'
-                : 'Academic Year Promotion & Session Archive Engine'}
+                ? 'क्लास को अगली कक्षा में प्रमोट करें'
+                : 'Promote Class (Next Year)'}
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               {language === 'hi'
-                ? 'साल के अंत में 1-क्लिक में पूरी क्लास अगली कक्षा में प्रमोट करें और पुराने मार्क्स आर्काइव में सुरक्षित रखें।'
-                : '1-click year-end promotion (Class 9 → Class 10, Class 12 Alumni) with automatic safe archival of marks and attendance.'}
+                ? 'साल के अंत में पूरी क्लास को एक क्लिक में अगली क्लास में भेजें — पुराने मार्क्स सुरक्षित रहेंगे।'
+                : 'Move a whole class to the next grade in 1 click (e.g. Class 9 → Class 10). Old marks stay safe.'}
             </p>
           </div>
         </div>
@@ -396,7 +396,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
             {stats?.total_students || 0}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Across {stats?.total_classes || 1} active batches</p>
+          <p className="text-[11px] text-slate-500 mt-1">In {stats?.total_classes || 1} active classes</p>
         </div>
 
         {/* Present Today */}
@@ -422,25 +422,25 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
         {/* Pending Homework */}
         <div className="glass-card glass-card-hover p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-600 mb-2">
-            <span className="text-xs font-semibold">Pending Submissions</span>
+            <span className="text-xs font-semibold">Pending Homework</span>
             <FileCheck2 className="w-4 h-4 text-amber-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 tabular-nums">
             {stats?.pending_assignments || 0}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Ready for teacher evaluation</p>
+          <p className="text-[11px] text-slate-500 mt-1">Waiting for marks</p>
         </div>
 
         {/* Class Average Performance */}
         <div className="glass-card glass-card-hover p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-600 mb-2">
-            <span className="text-xs font-semibold">Class Performance</span>
+            <span className="text-xs font-semibold">Average Marks</span>
             <TrendingUp className="w-4 h-4 text-purple-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-purple-600 tabular-nums">
             {stats?.average_class_performance || 88}%
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Average assessment grade</p>
+          <p className="text-[11px] text-slate-500 mt-1">Across all tests</p>
         </div>
       </div>
 
@@ -450,8 +450,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
         <div className="lg:col-span-7 glass-panel rounded-3xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Recent Student Submissions</h3>
-              <p className="text-xs text-slate-600">Homework and tasks submitted for grading</p>
+              <h3 className="text-sm font-bold text-slate-900">Recent Homework</h3>
+              <p className="text-xs text-slate-600">Submitted by students to check</p>
             </div>
             <button
               type="button"

@@ -23,32 +23,7 @@ import {
   executeAcademicPromotion,
 } from '../../src/utils/promotionEngine';
 import { GalleryPhoto } from '../../src/types';
-
-const TEMP_PASS_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const TEMP_PASS_LOWER = 'abcdefghjkmnpqrstuvwxyz';
-const TEMP_PASS_DIGITS = '23456789';
-const TEMP_PASS_SYMBOLS = '@#$!';
-const TEMP_PASS_ALL = TEMP_PASS_UPPER + TEMP_PASS_LOWER + TEMP_PASS_DIGITS + TEMP_PASS_SYMBOLS;
-
-function generateTemporaryPassword(length = 10): string {
-  const chars: string[] = [
-    TEMP_PASS_UPPER[crypto.randomInt(0, TEMP_PASS_UPPER.length)],
-    TEMP_PASS_LOWER[crypto.randomInt(0, TEMP_PASS_LOWER.length)],
-    TEMP_PASS_DIGITS[crypto.randomInt(0, TEMP_PASS_DIGITS.length)],
-    TEMP_PASS_SYMBOLS[crypto.randomInt(0, TEMP_PASS_SYMBOLS.length)],
-  ];
-  for (let i = chars.length; i < length; i++) {
-    chars.push(TEMP_PASS_ALL[crypto.randomInt(0, TEMP_PASS_ALL.length)]);
-  }
-  // Fisher-Yates cryptographic shuffle
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = crypto.randomInt(0, i + 1);
-    const tmp = chars[i];
-    chars[i] = chars[j];
-    chars[j] = tmp;
-  }
-  return chars.join('');
-}
+import { generateBalancedPassword } from '../credentialGenerator';
 
 export const superAdminRouter = Router();
 
@@ -720,12 +695,14 @@ superAdminRouter.post('/users/:userId/reset-password', async (req: Authenticated
     return;
   }
 
-  const tempPassword = generateTemporaryPassword(10);
+  const tempPassword = generateBalancedPassword();
   const now = new Date().toISOString();
 
   userRec.password_hash = hashPassword(tempPassword);
   userRec.must_change_password = true;
+  userRec.session_version = (userRec.session_version || 1) + 1;
   userRec.updated_at = now;
+  revokeUserRefreshTokens(userRec.id);
   if (studentRec) {
     studentRec.student_updated_password = undefined;
     studentRec.password_updated_at = undefined;
