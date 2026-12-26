@@ -13,7 +13,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Offline_Ready-5A0FC8?logo=pwa&logoColor=white)](public/manifest.json)
 
-[Live App](https://academ.ai.studio/) · [Privacy Policy](https://academ-1201.ai.studio/privacy-policy) · [Security Policy](SECURITY.md) · [Request Passcode](mailto:alokkumar02012@gmail.com?subject=Request%20for%20Official%20Institution%20Passcode%20%E2%80%94%20Academiq%20Access)
+[Live App](https://academ.ai.studio/) · [Privacy Policy](https://academ.ai.studio/privacy-policy) · [Security Policy](SECURITY.md) · [Request Passcode](mailto:alokkumar02012@gmail.com?subject=Request%20for%20Official%20Institution%20Passcode%20%E2%80%94%20Academiq%20Access)
 
 <br />
 
