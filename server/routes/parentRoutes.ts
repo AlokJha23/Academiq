@@ -119,7 +119,7 @@ parentRouter.get('/overview', (req: AuthenticatedRequest, res: Response) => {
       .filter((r) => r.test_id === testId)
       .sort((a, b) => (b.marks_obtained ?? b.score_obtained ?? 0) - (a.marks_obtained ?? a.score_obtained ?? 0));
     const idx = classmates.findIndex((r) => r.student_id === activeChild.id);
-    latestRank = idx >= 0 ? idx + 1 : testResults[0].rank || 1;
+    latestRank = idx >= 0 ? idx + 1 : testResults[0].rank ?? null;
   }
 
   // Announcements

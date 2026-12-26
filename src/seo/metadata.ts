@@ -31,15 +31,61 @@ export function normalizeSeoPath(pathname: string): string {
   return trimmed.toLowerCase();
 }
 
+const APP_PAGE_LABELS: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/classes': 'Classes & Batches',
+  '/seat-map': 'Seat Map',
+  '/promotion': 'Promote Class',
+  '/attendance': 'Attendance',
+  '/doubts': 'Doubts',
+  '/leaderboard': 'Toppers & Badges',
+  '/classmates': 'Classmates',
+  '/assignments': 'Homework',
+  '/marks': 'Marks & Results',
+  '/study-planner': 'Study Plan',
+  '/announcements': 'Notices',
+  '/reports': 'Report Cards',
+  '/leave-ptm': 'Leave & PTM',
+  '/parent-report': 'Parent Reports',
+  '/school-profile': 'School Info',
+  '/staff': 'Teachers Team',
+  '/profile': 'My Profile',
+};
+
+const BLOCKED_ADMIN_SLUGS = new Set([
+  '/admin',
+  '/platform-admin',
+  '/super-admin',
+  '/superadmin',
+  '/admin-panel',
+  '/admin-console',
+]);
+
 export function isKnownSeoRoute(pathname: string): boolean {
   const normalized = normalizeSeoPath(pathname);
-  return SEO_ROUTES.some((route) => route.path === normalized);
+  if (BLOCKED_ADMIN_SLUGS.has(normalized)) return false;
+  if (SEO_ROUTES.some((route) => route.path === normalized)) return true;
+  return Object.prototype.hasOwnProperty.call(APP_PAGE_LABELS, normalized);
 }
 
 export function getRouteSeoMetadata(pathname: string): RouteSeoMetadata {
   const normalized = normalizeSeoPath(pathname);
+  if (BLOCKED_ADMIN_SLUGS.has(normalized)) return NOT_FOUND_ROUTE_META;
   const matched = SEO_ROUTES.find((route) => route.path === normalized);
-  return matched || NOT_FOUND_ROUTE_META;
+  if (matched) return matched;
+  const label = APP_PAGE_LABELS[normalized];
+  if (label) {
+    const viewKey = normalized.slice(1);
+    return {
+      ...SEO_ROUTES[0],
+      path: normalized,
+      title: `${label} – ${DEFAULT_SITE_NAME}`,
+      eyebrow: label,
+      defaultView: viewKey,
+      robots: 'noindex, nofollow',
+    };
+  }
+  return NOT_FOUND_ROUTE_META;
 }
 
 export function resolvePublicOrigin(candidateOrigin?: string): string {

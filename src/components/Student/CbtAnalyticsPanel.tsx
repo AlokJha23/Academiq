@@ -177,7 +177,7 @@ export const CbtAnalyticsPanel: React.FC<CbtAnalyticsPanelProps> = () => {
                   <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
                     <div
                       className={`h-full rounded-full transition-all ${barColor}`}
-                      style={{ width: `${Math.max(4, Math.min(100, item.percentage))}%` }}
+                      style={{ width: `${Math.max(0, Math.min(100, item.percentage))}%` }}
                     />
                   </div>
                 </div>

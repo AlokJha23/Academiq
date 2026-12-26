@@ -947,7 +947,7 @@ export const TestManager: React.FC = () => {
                                       ? 'bg-amber-500'
                                       : 'bg-emerald-500'
                                   }`}
-                                  style={{ width: `${Math.min(100, Math.max(4, sec.accuracy_percentage))}%` }}
+                                  style={{ width: `${Math.min(100, Math.max(0, sec.accuracy_percentage))}%` }}
                                 />
                               </div>
                             </div>

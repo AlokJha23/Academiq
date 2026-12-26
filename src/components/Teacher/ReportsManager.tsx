@@ -39,7 +39,24 @@ export const ReportsManager: React.FC = () => {
     exportToCSV(`Class_Master_Report_${new Date().toISOString().split('T')[0]}`, rows);
   };
 
-  const handlePrintPDF = (s: any) => {
+  const handlePrintPDF = async (s: any) => {
+    let realMarks: Array<{ subject: string; exam: string; obtained: number; max: number; grade: string }> = [];
+    try {
+      const marksData = await api.teacher.getMarks({ student_id: s.id });
+      const list = Array.isArray(marksData) ? marksData : [];
+      realMarks = list
+        .filter((m: any) => m.student_id === s.id)
+        .map((m: any) => ({
+          subject: m.subject || '—',
+          exam: m.exam_name || '—',
+          obtained: m.marks_obtained ?? m.obtained_marks ?? 0,
+          max: m.max_marks ?? 0,
+          grade: m.grade || '—',
+        }));
+    } catch {
+      realMarks = [];
+    }
+
     generateStudentReportCardPDF({
       studentName: s.name,
       studentId: s.student_id,
@@ -47,11 +64,9 @@ export const ReportsManager: React.FC = () => {
       className: s.class_name,
       section: s.section,
       parentName: s.parent_name,
-      attendancePercentage: s.attendancePercentage,
-      overallPercentage: s.academicAverage,
-      marks: [
-        { subject: 'Physics', exam: 'Midterm Examination', obtained: s.academicAverage, max: 100, grade: 'A' },
-      ],
+      attendancePercentage: s.attendancePercentage ?? s.attendance_percentage ?? 0,
+      overallPercentage: s.academicAverage ?? s.average_marks ?? 0,
+      marks: realMarks,
       teacherName: teacher?.name || 'Educator',
       institution: teacher?.academy_name || teacher?.institution || 'Academic Institute',
       institutionLogo: teacher?.academy_logo,

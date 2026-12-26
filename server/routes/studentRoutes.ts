@@ -1230,7 +1230,7 @@ studentRouter.get(
         .filter((r) => r.test_id === testResults[0].test_id)
         .sort((a, b) => (b.marks_obtained ?? b.score_obtained ?? 0) - (a.marks_obtained ?? a.score_obtained ?? 0));
       const idx = peers.findIndex((r) => r.student_id === student.id);
-      latestRank = idx >= 0 ? idx + 1 : testResults[0].rank || 1;
+      latestRank = idx >= 0 ? idx + 1 : testResults[0].rank ?? null;
     }
 
     const ownerTeacher = db.teachers.find((t) => academyTeachers.has(t.id) && t.school_profile);
@@ -1374,7 +1374,7 @@ studentRouter.get(
     const topicBreakdown = Array.from(topicMap.values())
       .map((item) => {
         const pct = item.max > 0 ? Math.max(0, Math.round((item.earned / item.max) * 100)) : 0;
-        const accuracy = item.total > 0 ? Math.round((item.correct / item.total) * 100) : pct;
+        const accuracy = item.total > 0 ? Math.round((item.correct / item.total) * 100) : 0;
         return {
           topic: item.topic,
           percentage: pct,

@@ -19,9 +19,9 @@ export const MarksManager: React.FC = () => {
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [examName, setExamName] = useState('Midterm Examination');
   const [subject, setSubject] = useState('Physics');
-  const [marksObtained, setMarksObtained] = useState<number>(88);
+  const [marksObtained, setMarksObtained] = useState<number>(0);
   const [maxMarks, setMaxMarks] = useState<number>(100);
-  const [remarks, setRemarks] = useState('Exceptional performance');
+  const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = async () => {

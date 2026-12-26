@@ -68,14 +68,19 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
 
   useEffect(() => {
     loadData();
+    let lastFocusRefresh = Date.now();
     const handleFocus = () => {
-      if (document.visibilityState === 'visible') loadData(true);
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastFocusRefresh < 30000) return;
+      lastFocusRefresh = now;
+      loadData(true);
     };
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleFocus);
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') loadData(true);
-    }, 15000);
+    }, 60000);
     return () => {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
@@ -90,7 +95,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
   const presentPercentage =
     stats && stats.total_students > 0
       ? Math.round((stats.present_today / stats.total_students) * 100)
-      : 100;
+      : 0;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
@@ -131,7 +136,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             <span className="text-[11px] text-indigo-100">{t('dash.totalStudents')}</span>
           </div>
           <div className="border-l border-white/25 pl-6">
-            <span className="block text-2xl font-black text-emerald-300 tabular-nums">{stats?.average_class_performance || 88}%</span>
+            <span className="block text-2xl font-black text-emerald-300 tabular-nums">{stats?.average_class_performance ?? 0}%</span>
             <span className="text-[11px] text-indigo-100">{t('dash.overallScore')}</span>
           </div>
         </div>
@@ -396,7 +401,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
             {stats?.total_students || 0}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">In {stats?.total_classes || 1} active classes</p>
+          <p className="text-[11px] text-slate-500 mt-1">In {stats?.total_classes ?? 0} active classes</p>
         </div>
 
         {/* Present Today */}
@@ -438,7 +443,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
             <TrendingUp className="w-4 h-4 text-purple-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-purple-600 tabular-nums">
-            {stats?.average_class_performance || 88}%
+            {stats?.average_class_performance ?? 0}%
           </div>
           <p className="text-[11px] text-slate-500 mt-1">Across all tests</p>
         </div>

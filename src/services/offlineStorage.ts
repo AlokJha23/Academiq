@@ -1663,19 +1663,42 @@ export const OfflineStorageEngine = {
       score_obtained: Math.max(0, marks),
       max_marks: maxMarks,
       percentage,
+      grade:
+        percentage >= 90
+          ? 'A+'
+          : percentage >= 80
+          ? 'A'
+          : percentage >= 70
+          ? 'B'
+          : percentage >= 60
+          ? 'C'
+          : percentage >= 50
+          ? 'D'
+          : 'F',
       passed: isPassed,
       total_attempted: totalQuestions - unattemptedCount,
       correct_count: correctCount,
       incorrect_count: incorrectCount,
       unattempted_count: unattemptedCount,
       accuracy: totalQuestions - unattemptedCount > 0 ? Math.round((correctCount / (totalQuestions - unattemptedCount)) * 100) : 0,
-      rank: 1,
-      percentile: 95,
       completed_at: new Date().toISOString(),
       student_answers: answerMap,
     };
 
     db.test_results.push(result);
+
+    const allForTest = db.test_results
+      .filter((r) => r.test_id === id)
+      .sort((a, b) => (b.marks_obtained ?? b.score_obtained ?? 0) - (a.marks_obtained ?? a.score_obtained ?? 0));
+    const computedRank = allForTest.findIndex((r) => r.id === result.id) + 1;
+    result.rank = computedRank > 0 ? computedRank : null as any;
+    result.percentile =
+      allForTest.length > 1 && computedRank > 0
+        ? Math.round(((allForTest.length - computedRank) / (allForTest.length - 1)) * 100)
+        : allForTest.length === 1
+        ? 100
+        : 0;
+
     saveStorageDB(db);
 
     return { result, message: 'Test submitted and scorecard generated successfully' };
@@ -2053,21 +2076,54 @@ export const OfflineStorageEngine = {
   // Reports
   getReportsSummary() {
     const db = getStorageDB();
-    const totalStudents = db.students.length;
+    const activeStudents = db.students.filter((s) => s.is_active !== false);
+    const totalStudents = activeStudents.length;
     const totalAttendance = db.attendance.length;
     const presentAttendance = db.attendance.filter((a) => a.status === 'present').length;
     const avgAttendance = totalAttendance > 0 ? Math.round((presentAttendance / totalAttendance) * 100) : 0;
 
-    const totalTests = db.tests.length;
-    const totalMaterials = db.materials.length;
-    const totalAssignments = db.assignments.length;
+    const studentReports = activeStudents.map((st) => {
+      const att = db.attendance.filter((a) => a.student_id === st.id);
+      const present = att.filter((a) => a.status === 'present').length;
+      const attPct = att.length > 0 ? Math.round((present / att.length) * 100) : 0;
+
+      const marks = db.marks.filter((m) => m.student_id === st.id);
+      const avgMarks =
+        marks.length > 0
+          ? Math.round(marks.reduce((acc, curr) => acc + (curr.percentage || 0), 0) / marks.length)
+          : 0;
+
+      const subs = db.submissions.filter((s) => s.student_id === st.id);
+      const tests = db.test_results.filter((r) => r.student_id === st.id);
+
+      return {
+        id: st.id,
+        student_id: st.student_id,
+        code: st.student_id,
+        name: st.name,
+        roll_number: st.roll_number,
+        class_name: st.class_name,
+        section: st.section,
+        parent_name: st.parent_name,
+        attendancePercentage: attPct,
+        attendance_percentage: attPct,
+        academicAverage: avgMarks,
+        average_marks: avgMarks,
+        completedAssignments: subs.length,
+        assignments_completed: subs.length,
+        completedTests: tests.length,
+        tests_attempted: tests.length,
+      };
+    });
 
     return {
+      generated_at: new Date().toISOString(),
       total_students: totalStudents,
       avg_attendance: avgAttendance,
-      total_tests: totalTests,
-      total_materials: totalMaterials,
-      total_assignments: totalAssignments,
+      total_tests: db.tests.length,
+      total_materials: db.materials.length,
+      total_assignments: db.assignments.length,
+      students: studentReports,
     };
   },
 
@@ -2187,10 +2243,10 @@ export const OfflineStorageEngine = {
         academy_logo: teacher?.academy_logo || '',
         role: teacher?.role_in_academy || 'HEAD_TEACHER',
         active_workspace_mode: ((teacher?.active_workspace_mode as any) || 'academy') as 'personal' | 'academy',
-        faculty_count: facultyList.length || 1,
-        total_faculty: facultyList.length || 1,
-        total_students: db.students.length || 0,
-        total_classes: db.classes.length || 12,
+        faculty_count: facultyList.length,
+        total_faculty: facultyList.length,
+        total_students: db.students.length,
+        total_classes: db.classes.length,
         is_owner: teacher?.is_owner ?? true,
       },
       faculty: facultyList.map((t) => ({

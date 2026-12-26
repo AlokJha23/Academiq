@@ -183,7 +183,7 @@ export const SeatMapManager: React.FC = () => {
       .map((s) => {
         const totals = marksByStudent.get(s.id);
         const avgPercent = totals && totals.max > 0 ? Math.round((totals.got / totals.max) * 100) : null;
-        const supportScore = avgPercent !== null ? avgPercent : 55;
+        const supportScore = avgPercent !== null ? avgPercent : 0;
         return { ...s, avgPercent, attendanceRate: null, supportScore };
       })
       .sort((a, b) => {
@@ -199,7 +199,7 @@ export const SeatMapManager: React.FC = () => {
     // Also fallback to any student in school in case a plan references across sections
     students.forEach((s) => {
       if (!map.has(s.id)) {
-        map.set(s.id, { ...s, avgPercent: null, attendanceRate: null, supportScore: 55 });
+        map.set(s.id, { ...s, avgPercent: null, attendanceRate: null, supportScore: 0 });
       }
     });
     return map;

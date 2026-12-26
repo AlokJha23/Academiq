@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminUser } from '../../utils/rbac';
+import { getPathForView } from '../../utils/appRoutes';
 import {
   LayoutDashboard,
   LayoutGrid,
@@ -271,6 +272,48 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const Icon = item.icon;
     const isActive = current === item.id;
     const isAdminItem = item.id === 'platform-admin';
+    const itemHref = isAdminItem ? null : getPathForView(item.id);
+    const sharedClassName = `w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-colors group cursor-pointer ${
+      isActive
+        ? isAdminItem
+          ? 'glass-jewel-emerald text-white font-semibold'
+          : isTeacher
+          ? 'glass-jewel-indigo text-white font-semibold'
+          : 'glass-jewel-emerald text-white font-semibold'
+        : isAdminItem
+        ? 'bg-emerald-500/12 text-emerald-900 border border-emerald-300/60 hover:bg-emerald-500/20'
+        : 'text-slate-700 hover:text-slate-950 hover:bg-white/60 active:bg-white/80'
+    }`;
+    const iconEl = (
+      <Icon
+        className={`w-4 h-4 shrink-0 ${
+          isActive
+            ? 'text-white'
+            : isAdminItem
+            ? 'text-emerald-700'
+            : 'text-slate-500 group-hover:text-slate-900'
+        }`}
+      />
+    );
+
+    if (itemHref) {
+      return (
+        <a
+          key={item.id}
+          id={`sidebar-nav-${item.id}`}
+          href={itemHref}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            handleSelect(item.id);
+          }}
+          className={sharedClassName}
+        >
+          {iconEl}
+          <span className="truncate">{item.label}</span>
+        </a>
+      );
+    }
 
     return (
       <button
@@ -279,29 +322,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         type="button"
         style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
         onClick={() => handleSelect(item.id)}
-        className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-all group cursor-pointer ${
-          isOpen ? 'stagger-item' : ''
-        } ${
-          isActive
-            ? isAdminItem
-              ? 'glass-jewel-emerald text-white font-semibold'
-              : isTeacher
-              ? 'glass-jewel-indigo text-white font-semibold'
-              : 'glass-jewel-emerald text-white font-semibold'
-            : isAdminItem
-            ? 'bg-emerald-500/12 text-emerald-900 border border-emerald-300/60 hover:bg-emerald-500/20 hover:translate-x-0.5'
-            : 'text-slate-700 hover:text-slate-950 hover:bg-white/55 hover:translate-x-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] active:bg-white/70'
-        }`}
+        className={sharedClassName}
       >
-        <Icon
-          className={`w-4 h-4 shrink-0 ${
-            isActive
-              ? 'text-white'
-              : isAdminItem
-              ? 'text-emerald-700'
-              : 'text-slate-500 group-hover:text-slate-900'
-          }`}
-        />
+        {iconEl}
         <span className="truncate">{item.label}</span>
       </button>
     );

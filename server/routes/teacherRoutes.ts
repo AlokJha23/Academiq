@@ -277,7 +277,7 @@ teacherRouter.get('/dashboard-stats', (req: AuthenticatedRequest, res: Response)
       ? Math.round(
           teacherMarks.reduce((acc, curr) => acc + curr.percentage, 0) / teacherMarks.length
         )
-      : 86;
+      : 0;
 
   const totalMaterials = db.materials.filter((m) => ws.matchesWorkspace(m.teacher_id)).length;
   const totalClasses = db.classes.filter((c) => ws.matchesWorkspace(c.teacher_id)).length;
@@ -1760,7 +1760,7 @@ teacherRouter.get('/reports/summary', (req: AuthenticatedRequest, res: Response)
   const studentReports = students.map((st) => {
     const att = db.attendance.filter((a) => a.student_id === st.id);
     const present = att.filter((a) => a.status === 'present').length;
-    const attPct = att.length > 0 ? Math.round((present / att.length) * 100) : 100;
+    const attPct = att.length > 0 ? Math.round((present / att.length) * 100) : 0;
 
     const marks = db.marks.filter((m) => m.student_id === st.id);
     const avgMarks =
@@ -3272,7 +3272,7 @@ function buildStudentWeeklySummary(student: StudentProfile, ws: ReturnType<typeo
       .filter((r) => r.test_id === testId)
       .sort((a, b) => (b.marks_obtained ?? b.score_obtained ?? 0) - (a.marks_obtained ?? a.score_obtained ?? 0));
     const idx = classmatesResults.findIndex((r) => r.student_id === student.id);
-    latestRank = idx >= 0 ? idx + 1 : testResults[0].rank || 1;
+    latestRank = idx >= 0 ? idx + 1 : testResults[0].rank ?? null;
   }
 
   return {

@@ -846,34 +846,50 @@ export const StudentTests: React.FC<StudentTestsProps> = ({ initialDetailTestId 
                 <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-100 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Total Score</span>
                   <div className="text-2xl sm:text-3xl font-black text-indigo-950 mt-1">
-                    {activeResult.score_obtained || activeResult.marks_obtained}
-                    <span className="text-sm font-semibold text-indigo-500"> / {activeResult.max_marks || activeResult.total_marks}</span>
+                    {activeResult.score_obtained ?? activeResult.marks_obtained ?? 0}
+                    <span className="text-sm font-semibold text-indigo-500"> / {activeResult.max_marks ?? activeResult.total_marks ?? 0}</span>
                   </div>
-                  <span className="text-[10px] font-semibold text-indigo-600">Percentage: {activeResult.percentage}%</span>
+                  <span className="text-[10px] font-semibold text-indigo-600">Percentage: {activeResult.percentage ?? 0}%</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Accuracy</span>
                   <div className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1">
-                    {activeResult.accuracy || 85}%
+                    {activeResult.accuracy ?? 0}%
                   </div>
-                  <span className="text-[10px] font-semibold text-emerald-600">{activeResult.correct_count || 0} Correct Questions</span>
+                  <span className="text-[10px] font-semibold text-emerald-600">{activeResult.correct_count ?? 0} Correct Questions</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100 text-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Est. Rank / Percentile</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Rank / Percentile</span>
                   <div className="text-2xl sm:text-3xl font-black text-amber-950 mt-1">
-                    {activeResult.percentile || 98.2}%ile
+                    {activeResult.percentile !== undefined && activeResult.percentile !== null
+                      ? `${activeResult.percentile}%ile`
+                      : '—'}
                   </div>
-                  <span className="text-[10px] font-semibold text-amber-600">Rank: #{activeResult.rank || 1} in Batch</span>
+                  <span className="text-[10px] font-semibold text-amber-600">
+                    {activeResult.rank ? `Rank: #${activeResult.rank} in Batch` : 'Rank: —'}
+                  </span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Grade / Status</span>
                   <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
-                    {activeResult.grade || 'A+'}
+                    {activeResult.grade || '—'}
                   </div>
-                  <span className="text-[10px] font-semibold text-emerald-600">QUALIFIED</span>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      activeResult.passed ? 'text-emerald-600' : 'text-red-600'
+                    }`}
+                  >
+                    {activeResult.passed === true
+                      ? 'QUALIFIED'
+                      : activeResult.passed === false
+                      ? 'NOT QUALIFIED'
+                      : (activeResult.percentage ?? 0) >= 40
+                      ? 'QUALIFIED'
+                      : 'NOT QUALIFIED'}
+                  </span>
                 </div>
               </div>
 

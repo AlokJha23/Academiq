@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppLanguage, translate } from '../utils/i18n';
 
 const THEME_STORAGE_KEY = 'academiq_theme_v1';
@@ -64,15 +64,13 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [language]
   );
 
+  const value = useMemo(
+    () => ({ language, setLanguage, toggleLanguage, t }),
+    [language, setLanguage, toggleLanguage, t]
+  );
+
   return (
-    <PreferencesContext.Provider
-      value={{
-        language,
-        setLanguage,
-        toggleLanguage,
-        t,
-      }}
-    >
+    <PreferencesContext.Provider value={value}>
       {children}
     </PreferencesContext.Provider>
   );

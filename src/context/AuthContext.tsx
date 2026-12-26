@@ -168,14 +168,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!user) return;
+    let lastFocusSyncAt = Date.now();
     const handleNotifEvent = () => {
       syncUnreadNotifications();
     };
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        syncUnreadNotifications();
-        refreshAuth();
-      }
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastFocusSyncAt < 30000) return;
+      lastFocusSyncAt = now;
+      syncUnreadNotifications();
+      refreshAuth();
     };
     window.addEventListener('academiq:notifications-updated', handleNotifEvent);
     window.addEventListener('focus', handleVisibilityOrFocus);
@@ -184,7 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (document.visibilityState === 'visible') {
         syncUnreadNotifications();
       }
-    }, 15000);
+    }, 60000);
 
     return () => {
       window.removeEventListener('academiq:notifications-updated', handleNotifEvent);

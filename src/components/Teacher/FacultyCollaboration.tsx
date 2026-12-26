@@ -509,7 +509,7 @@ export const FacultyCollaboration: React.FC = () => {
             <div className="flex items-center gap-1.5 text-slate-400">
               <Users className="w-3.5 h-3.5 text-indigo-400" />
               <span>
-                <strong className="text-white">{data?.faculty?.length || 1}</strong> Faculty Members
+                <strong className="text-white">{data?.faculty?.length ?? 0}</strong> Faculty Members
               </span>
             </div>
           </div>
@@ -551,7 +551,7 @@ export const FacultyCollaboration: React.FC = () => {
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
-                {data?.faculty?.length || 1} Active
+                {data?.faculty?.length ?? 0} Active
               </span>
             </div>
 

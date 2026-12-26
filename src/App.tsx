@@ -21,6 +21,7 @@ import { WorkspaceSkeleton } from './components/Common/AnimatedModal';
 import { ToastProvider, emitToast } from './components/Common/ToastContext';
 import { QuickActionsFab } from './components/Common/QuickActionsFab';
 import { isViewAllowedForRole, isSuperAdminUser } from './utils/rbac';
+import { getPathForView, getViewForPath } from './utils/appRoutes';
 import {
   getRouteSeoMetadata,
   isKnownSeoRoute,
@@ -141,24 +142,16 @@ function isKnownAppPath(pathname: string): boolean {
   return isKnownSeoRoute(pathname);
 }
 
-const VIEW_TO_SEO_PATH: Record<string, string> = {
-  dashboard: '/',
-  tests: '/tests',
-  notes: '/notes',
-  community: '/community',
-  gallery: '/gallery',
-};
-
 const AppContent: React.FC = () => {
   const { user, teacher, student, role, isLoading, mustChangePassword, isDemo, loginDemo, logout, setMustChangePassword, hasFeature } = useAuth();
   const { t, language, toggleLanguage } = usePreferences();
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
-  const initialRouteMeta = getRouteSeoMetadata(
-    typeof window !== 'undefined' ? window.location.pathname : '/'
-  );
-  const [currentView, setCurrentView] = useState<string>(initialRouteMeta.defaultView || 'dashboard');
+  const [currentView, setCurrentView] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'dashboard';
+    return getViewForPath(window.location.pathname) || 'dashboard';
+  });
   const [initialDetailId, setInitialDetailId] = useState<string | undefined>(undefined);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -174,31 +167,21 @@ const AppContent: React.FC = () => {
   const [navProgressKey, setNavProgressKey] = useState(0);
   const [passcodeNoticeDismissed, setPasscodeNoticeDismissed] = useState(false);
 
-  // Smooth Splash Screen entrance & optical zoom-blur dissolve handoff
-  const [splashMinElapsed, setSplashMinElapsed] = useState(() =>
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  );
+  // Instant splash handoff once auth resolves (no artificial blocking wait)
   const [splashOverlayVisible, setSplashOverlayVisible] = useState(true);
   const [splashExiting, setSplashExiting] = useState(false);
 
   useEffect(() => {
-    if (splashMinElapsed) return;
-    const tMin = window.setTimeout(() => setSplashMinElapsed(true), 520);
-    return () => window.clearTimeout(tMin);
-  }, [splashMinElapsed]);
-
-  useEffect(() => {
-    if (!isLoading && splashMinElapsed && splashOverlayVisible && !splashExiting) {
+    if (!isLoading && splashOverlayVisible && !splashExiting) {
       setSplashExiting(true);
     }
-  }, [isLoading, splashMinElapsed, splashOverlayVisible, splashExiting]);
+  }, [isLoading, splashOverlayVisible, splashExiting]);
 
   useEffect(() => {
     if (!splashExiting || !splashOverlayVisible) return;
     const tOut = window.setTimeout(() => {
       setSplashOverlayVisible(false);
-    }, 340);
+    }, 160);
     return () => window.clearTimeout(tOut);
   }, [splashExiting, splashOverlayVisible]);
 
@@ -263,7 +246,15 @@ const AppContent: React.FC = () => {
   };
 
   useEffect(() => {
-    const onPopState = () => setPathname(window.location.pathname);
+    const onPopState = () => {
+      const nextPath = window.location.pathname;
+      setPathname(nextPath);
+      const matchedView = getViewForPath(nextPath);
+      if (matchedView) {
+        setCurrentView(matchedView);
+        setInitialDetailId(undefined);
+      }
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -295,13 +286,14 @@ const AppContent: React.FC = () => {
     setNavProgressKey((k) => k + 1);
 
     if (typeof window !== 'undefined' && !isNotFound) {
-      const targetPath = VIEW_TO_SEO_PATH[view] || '/';
+      // Never expose an admin URL in the browser bar; keep admin view strictly internal
+      const targetPath = view === 'platform-admin' ? '/' : getPathForView(view) || '/dashboard';
       if (normalizeSeoPath(window.location.pathname) !== targetPath) {
-        window.history.replaceState({}, '', targetPath);
+        window.history.pushState({}, '', targetPath);
         setPathname(targetPath);
       }
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   // Keep view in sync with role & feature allocation changes
@@ -392,13 +384,6 @@ const AppContent: React.FC = () => {
         splashExiting ? 'splash-overlay-exit' : ''
       }`}
     >
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="glass-orb absolute -top-28 -left-24 w-96 h-96 rounded-full bg-rose-400/40 blur-3xl" />
-        <div className="glass-orb-delayed absolute top-1/4 -right-28 w-96 h-96 rounded-full bg-sky-300/40 blur-3xl" />
-        <div className="glass-orb absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-emerald-300/38 blur-3xl" />
-        <div className="glass-orb-delayed bottom-12 -left-16 w-72 h-72 rounded-full bg-amber-300/32 blur-3xl" />
-      </div>
-
       <div className="w-full" />
 
       <div className="relative z-10 glass-modal rounded-3xl px-8 py-9 flex flex-col items-center text-center max-w-md w-full mx-auto space-y-5 splash-card-enter">
@@ -506,13 +491,8 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
-      {/* Atmospheric Fixed Liquid Glass Backdrop & Chromatic Refractive Orbs */}
-      <div className="fixed inset-0 -z-10 glass-ambient-canvas pointer-events-none overflow-hidden">
-        <div className="glass-orb absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-rose-400/35 blur-3xl" />
-        <div className="glass-orb-delayed absolute top-1/5 -right-28 w-[460px] h-[460px] rounded-full bg-sky-300/38 blur-3xl" />
-        <div className="glass-orb absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-emerald-300/34 blur-3xl" />
-        <div className="glass-orb-delayed bottom-1/4 left-12 w-[360px] h-[360px] rounded-full bg-amber-300/28 blur-3xl" />
-      </div>
+      {/* Lightweight Static Ambient Canvas (0% continuous GPU repaint cost) */}
+      <div className="fixed inset-0 -z-10 glass-ambient-canvas pointer-events-none" />
 
       {/* Optional Forced Password Change Modal (kept mounted for smooth exit) */}
       <ForcePasswordChangeModal

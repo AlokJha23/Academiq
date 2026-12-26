@@ -186,8 +186,8 @@ export function arrangeSmartBuddyPairing(params: {
 
   // Sort high performer -> needs extra support
   const ranked = [...pool].sort((a, b) => {
-    const scoreA = a.avgPercent ?? 50;
-    const scoreB = b.avgPercent ?? 50;
+    const scoreA = a.avgPercent ?? 0;
+    const scoreB = b.avgPercent ?? 0;
     if (scoreB !== scoreA) return scoreB - scoreA;
     return parseRollOrder(a.roll_number) - parseRollOrder(b.roll_number);
   });
